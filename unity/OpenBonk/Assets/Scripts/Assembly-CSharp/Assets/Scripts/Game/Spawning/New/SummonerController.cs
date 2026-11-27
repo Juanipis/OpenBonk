@@ -172,6 +172,23 @@ namespace Assets.Scripts.Game.Spawning.New
 			return isFinalSwarmStarted;
 		}
 
+		public void FastForwardToStageTimer(float stageTimer)
+		{
+			if (timeline == null || stageTimer <= 0f) return;
+			if (timeline.events != null)
+			{
+				for (int i = 0; i < timeline.events.Count; i++)
+				{
+					if (timeline.events[i] != null && timeline.events[i].GetTimeSeconds() <= stageTimer && i > currentTimelineEvent)
+						currentTimelineEvent = i;
+				}
+			}
+			int rounded = Mathf.RoundToInt(stageTimer);
+			if (rounded > lastAddedNewEnemyTime) lastAddedNewEnemyTime = rounded;
+			if (stageTimer >= GetStageTimeMax() && !isFinalSwarmStarted)
+				StartFinalSwarm();
+		}
+
 		private void StartFinalSwarm()
 		{
 			if (isFinalSwarmStarted) return;

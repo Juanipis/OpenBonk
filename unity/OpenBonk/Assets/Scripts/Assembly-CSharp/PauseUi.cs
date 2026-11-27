@@ -67,9 +67,12 @@ public class PauseUi : MonoBehaviour
 	public void Exit()
 	{
 #if UNITY_IOS && !UNITY_EDITOR
+		bool es = IOSRunSaveManager.IsSpanishLocale();
 		AlwaysUi.Instance.dynamicWindows.NewWindowPrompt(
-			"Guardar y salir",
-			"Tu partida en curso se guardará para que puedas retomarla después.\n\n¿Volver al menú principal?",
+			es ? "Guardar y salir" : "Save & Exit",
+			es
+				? "Tu partida en curso se guardará para que puedas retomarla después.\n\n¿Volver al menú principal?"
+				: "Your run in progress will be saved so you can resume it later.\n\nReturn to the main menu?",
 			() =>
 			{
 				IOSRunSaveManager.TrySaveCurrentRun("PauseExit");

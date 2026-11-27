@@ -231,12 +231,12 @@ public class GameManager : MonoBehaviour
 	{
 		FinalFightController.isFightingFinalBoss = false;
 		A_StageStarted?.Invoke();
-		if (MapController.IsFirstStage() || IOSRunSaveManager.HasPendingResume)
+		if (MapController.IsFirstStage() || IOSRunSaveManager.HasActiveSceneResume)
 		{
 			HasRaisedRunStarted = true;
 			A_RunStarted?.Invoke();
 		}
-		if (IOSRunSaveManager.HasPendingResume)
+		if (IOSRunSaveManager.HasActiveSceneResume)
 		{
 			IOSRunSaveManager.ApplyPendingResumeTimersToScene(this);
 		}

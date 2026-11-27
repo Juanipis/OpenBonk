@@ -4,6 +4,8 @@ using UnityEngine;
 
 public class ProceduralTileGeneration : MonoBehaviour
 {
+	public static int LastTileSeed;
+
 	public int debugSeed;
 
 	public GameObject stairsMesh;
@@ -57,7 +59,11 @@ public class ProceduralTileGeneration : MonoBehaviour
 		streetProfile = streetscape;
 		currentMapParameters = mapParameters;
 		ClearTiles();
-		int seed = useDebugSeed ? debugSeed : Random.Range(0, int.MaxValue);
+		int seed;
+		if (useDebugSeed) seed = debugSeed;
+		else if (IOSRunSaveManager.TryGetResumedTileSeed(out int resumedTileSeed)) seed = resumedTileSeed;
+		else seed = Random.Range(0, int.MaxValue);
+		LastTileSeed = seed;
 		NodeTree root = Maze.Generate(mapParameters.size, mapParameters.size, seed);
 		debugSeed = seed;
 		Vector2Int firstDirection = root.children[0].position - root.position;

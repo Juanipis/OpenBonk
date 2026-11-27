@@ -103,6 +103,32 @@ public class SpawnPlayerPortal : MonoBehaviour
 
 	public void StartPortal()
 	{
+		if (IOSRunSaveManager.TryGetResumedPlayerTransform(out Vector3 savedFeetPos, out Vector3 savedLookDir))
+		{
+			Vector3 spawnFeet = savedFeetPos;
+			if (GameManager.Instance != null &&
+				Physics.Raycast(savedFeetPos + Vector3.up * 3f, Vector3.down, out RaycastHit groundHit, 12f,
+					GameManager.Instance.whatIsGroundAndObjects, QueryTriggerInteraction.Ignore) &&
+				Mathf.Abs(groundHit.point.y - savedFeetPos.y) <= 4f)
+			{
+				spawnFeet = groundHit.point + Vector3.up * 0.1f;
+			}
+			MyPlayer.Instance.Spawn(spawnFeet, savedLookDir);
+			MyPlayer.Instance.playerInput.SetSpawnDirection(new Vector3(savedLookDir.x, 0f, savedLookDir.z));
+			PlayerCamera.Instance.transform.position = spawnFeet - savedLookDir * 5f + Vector3.up * 5f;
+			PlayerCamera.Instance.transform.LookAt(spawnFeet + Vector3.up * 1.5f);
+			GameManager.Instance.StartPlaying();
+			if (UiManager.Instance != null) UiManager.Instance.mapTile.StartAnimation();
+			PlayerCamera.Instance.StopPortalCamera();
+			if (blockObjectSpawns != null)
+			{
+				blockObjectSpawns.transform.SetParent(null);
+				blockObjectSpawns.AddComponent<DestroyObject>().time = 1f;
+			}
+			A_PortalClosed?.Invoke();
+			Destroy(gameObject);
+			return;
+		}
 		if (CanSkipPortalAnimation() && SaveManager.Instance.config.cfGameSettings.skip_portal_animation == 1)
 		{
 			MyPlayer.Instance.Spawn(transform.position, transform.forward);

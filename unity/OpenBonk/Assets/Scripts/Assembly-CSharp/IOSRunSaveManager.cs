@@ -59,7 +59,7 @@ public class IOSRunSaveItem
 [Serializable]
 public class IOSRunSaveData
 {
-	public int version = 2;
+	public int version = 3;
 	public string savedAtUtc;
 	public int character;
 	public int map;
@@ -76,6 +76,17 @@ public class IOSRunSaveData
 	public int chestsPurchased;
 	public int demonicSoulStacks;
 	public int demonicBloodStacks;
+	public bool hasMapSeed;
+	public int mapSeed;
+	public bool hasTileSeed;
+	public int tileSeed;
+	public bool hasPlayerTransform;
+	public float playerPosX;
+	public float playerPosY;
+	public float playerPosZ;
+	public float playerLookX;
+	public float playerLookY;
+	public float playerLookZ;
 	public int xp;
 	public int level;
 	public float gold;
@@ -99,19 +110,26 @@ public class IOSRunSaveData
 
 /// <summary>
 /// Mobile-friendly mid-run Save & Resume + return-to-run Slow-Motion & Grace Period for iOS.
-/// Checkpoints run state only in safe gameplay states, reconstructs inventory inside the live
-/// gameplay scene after A_RunStarted, and applies slow-motion + invulnerability grace whenever
-/// returning from iOS backgrounding, controller disconnect, or a resumed saved run.
+/// Checkpoints run state (including map/tile seed and exact player position) only in safe
+/// gameplay states, restores timers/run-unlockables/inventory order-independently across Awake
+/// and Start, and applies slow-motion + invulnerability grace whenever returning from iOS
+/// backgrounding, controller disconnect, or a resumed saved run.
 /// </summary>
 public sealed class IOSRunSaveManager : MonoBehaviour
 {
 	private static IOSRunSaveManager instance;
-	private static IOSRunSaveData pendingResumeData;
+	private static IOSRunSaveData activeSceneResumeData;
+	private static bool pendingPlayerRestore;
+	private static bool pendingTimersRestore;
+	private static bool pendingMapSeedRestore;
+	private static bool pendingTileSeedRestore;
+	private static bool pendingPlayerTransformRestore;
 	private static bool offeredPromptThisMenuVisit;
 	private static float lastSaveRealtime = -999f;
 	private float nextAutoSaveTime;
 
-	public static bool HasPendingResume => pendingResumeData != null;
+	public static bool HasPendingResume => pendingPlayerRestore || pendingTimersRestore;
+	public static bool HasActiveSceneResume => activeSceneResumeData != null;
 	public static bool IsRestoringRun { get; private set; }
 	public static bool WasRestoredThisScene { get; private set; }
 
@@ -148,12 +166,27 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		IsRestoringRun = false;
 		if (scene.name == "MainMenu")
 		{
+			ResetResumeState();
 			offeredPromptThisMenuVisit = false;
 		}
 		else if (scene.name == "GeneratedMap" || scene.name == "FinalBossMap")
 		{
+			// If we entered a normal next stage (not a resume), make sure stale resume data is cleared.
+			if (!pendingPlayerRestore && !pendingTimersRestore)
+				ResetResumeState();
 			nextAutoSaveTime = Time.realtimeSinceStartup + 35f;
 		}
+	}
+
+	private static void ResetResumeState()
+	{
+		activeSceneResumeData = null;
+		pendingPlayerRestore = false;
+		pendingTimersRestore = false;
+		pendingMapSeedRestore = false;
+		pendingTileSeedRestore = false;
+		pendingPlayerTransformRestore = false;
+		IsRestoringRun = false;
 	}
 
 	private void OnPlayerDied()
@@ -197,8 +230,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 
 	public static void ClearSavedRun()
 	{
-		pendingResumeData = null;
-		IsRestoringRun = false;
+		ResetResumeState();
 #if UNITY_IOS && !UNITY_EDITOR
 		try
 		{
@@ -210,6 +242,51 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 			Debug.LogWarning("IOSRunSaveManager: failed to delete saved run: " + e.Message);
 		}
 #endif
+	}
+
+	public static float GetActiveSceneStageTimer()
+	{
+		return activeSceneResumeData != null ? Mathf.Max(0f, activeSceneResumeData.stageTimer) : 0f;
+	}
+
+	public static bool TryGetResumedMapSeed(out int seed)
+	{
+		if (pendingMapSeedRestore && activeSceneResumeData != null && activeSceneResumeData.hasMapSeed)
+		{
+			pendingMapSeedRestore = false;
+			seed = activeSceneResumeData.mapSeed;
+			return true;
+		}
+		seed = 0;
+		return false;
+	}
+
+	public static bool TryGetResumedTileSeed(out int seed)
+	{
+		if (pendingTileSeedRestore && activeSceneResumeData != null && activeSceneResumeData.hasTileSeed)
+		{
+			pendingTileSeedRestore = false;
+			seed = activeSceneResumeData.tileSeed;
+			return true;
+		}
+		seed = 0;
+		return false;
+	}
+
+	public static bool TryGetResumedPlayerTransform(out Vector3 feetPos, out Vector3 lookDir)
+	{
+		if (pendingPlayerTransformRestore && activeSceneResumeData != null && activeSceneResumeData.hasPlayerTransform)
+		{
+			pendingPlayerTransformRestore = false;
+			feetPos = new Vector3(activeSceneResumeData.playerPosX, activeSceneResumeData.playerPosY, activeSceneResumeData.playerPosZ);
+			lookDir = new Vector3(activeSceneResumeData.playerLookX, 0f, activeSceneResumeData.playerLookZ);
+			if (lookDir.sqrMagnitude < 0.0001f) lookDir = Vector3.forward;
+			else lookDir.Normalize();
+			return true;
+		}
+		feetPos = Vector3.zero;
+		lookDir = Vector3.forward;
+		return false;
 	}
 
 	public static void TriggerResumeGrace(float slowMoScale = 0.35f, float slowMoDuration = 2.5f, float graceSeconds = 2.5f)
@@ -229,7 +306,8 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 
 		if (EffectManager.Instance != null)
 		{
-			EffectManager.Instance.PopupText("SLOW-MO", new Color(0.45f, 0.92f, 1f, 1f), player.transform.position + Vector3.up * 2f, 22);
+			string label = IsSpanishLocale() ? "CÁMARA LENTA" : "SLOW-MO";
+			EffectManager.Instance.PopupText(label, new Color(0.45f, 0.92f, 1f, 1f), player.transform.position + Vector3.up * 2f, 22);
 		}
 #endif
 	}
@@ -279,9 +357,17 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 					demonicBloodStacks = blood.GetStacks();
 			}
 
+			Vector3 feetPos = player.GetFeetPosition();
+			Vector3 lookDir = player.playerInput != null
+				? Quaternion.Euler(0f, player.playerInput.cameraRotation.y, 0f) * Vector3.forward
+				: player.transform.forward;
+			lookDir.y = 0f;
+			if (lookDir.sqrMagnitude < 0.0001f) lookDir = Vector3.forward;
+			else lookDir.Normalize();
+
 			var data = new IOSRunSaveData
 			{
-				version = 2,
+				version = 3,
 				savedAtUtc = DateTime.UtcNow.ToString("o"),
 				character = (int)player.character,
 				map = (int)MapController.currentMap.eMap,
@@ -298,6 +384,17 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 				chestsPurchased = MoneyUtility.GetChestsPurchased(),
 				demonicSoulStacks = demonicSoulStacks,
 				demonicBloodStacks = demonicBloodStacks,
+				hasMapSeed = true,
+				mapSeed = MapGenerationController.mapSeed,
+				hasTileSeed = true,
+				tileSeed = ProceduralTileGeneration.LastTileSeed,
+				hasPlayerTransform = !MapController.IsFinalBossStage(),
+				playerPosX = feetPos.x,
+				playerPosY = feetPos.y,
+				playerPosZ = feetPos.z,
+				playerLookX = lookDir.x,
+				playerLookY = 0f,
+				playerLookZ = lookDir.z,
 				xp = inv.playerXp != null ? inv.playerXp.xp : 0,
 				level = inv.playerXp != null ? inv.playerXp.level : 1,
 				gold = inv.gold,
@@ -417,7 +514,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 				if (File.Exists(tmp)) File.Delete(tmp);
 			}
 			lastSaveRealtime = now;
-			Debug.Log($"IOSRunSaveManager: saved run ({reason}) char={(ECharacter)data.character} map={(EMap)data.map} stage={data.stageIndex + 1} lvl={data.level} chests={data.chestsPurchased} weapons={data.weapons.Count} tomes={data.tomes.Count} items={data.items.Count}");
+			Debug.Log($"IOSRunSaveManager: saved run ({reason}) char={(ECharacter)data.character} map={(EMap)data.map} stage={data.stageIndex + 1} stageT={data.stageTimer:F1}s seed={data.mapSeed}/{data.tileSeed} pos=({feetPos.x:F1},{feetPos.y:F1},{feetPos.z:F1}) lvl={data.level}");
 			return true;
 		}
 		catch (Exception e)
@@ -451,7 +548,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 #endif
 	}
 
-	private static bool IsSpanishLocale()
+	internal static bool IsSpanishLocale()
 	{
 		try
 		{
@@ -567,21 +664,29 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 
 		CharacterMenu.selectedCharacter = charData.eCharacter;
 
-		// Defer PlayerInventory reconstruction until inside the live gameplay scene (MyPlayer.StartPlayer),
-		// AFTER GameManager.Start() has fired A_RunStarted and initialized RunUnlockables & MyPlayer.
-		pendingResumeData = data;
+		// Arm independent restore flags so Awake/Start order differences between tiled
+		// maps (MapGenerationController.Awake -> Spawn) and procedural maps (yield -> Start)
+		// can never wipe timers or skip RunUnlockables/inventory restoration.
+		activeSceneResumeData = data;
+		pendingPlayerRestore = true;
+		pendingTimersRestore = true;
+		pendingMapSeedRestore = data.hasMapSeed;
+		pendingTileSeedRestore = data.hasTileSeed;
+		pendingPlayerTransformRestore = data.hasPlayerTransform;
+
 		MapController.PrepareResumedRun(runConfig, data.stageIndex, data.isFinalBossStage, null);
 
 		string sceneName = data.isFinalBossStage ? "FinalBossMap" : "GeneratedMap";
-		Debug.Log($"IOSRunSaveManager: resuming saved run into {sceneName} (stage={data.stageIndex + 1}, lvl={data.level}, weapons={data.weapons?.Count ?? 0}, items={data.items?.Count ?? 0})");
+		Debug.Log($"IOSRunSaveManager: resuming saved run into {sceneName} (stage={data.stageIndex + 1}, stageT={data.stageTimer:F1}s, lvl={data.level}, seed={data.mapSeed}/{data.tileSeed})");
 		if (TransitionUI.Instance != null) TransitionUI.Instance.StartLoadingMap(sceneName);
 		else SceneManager.LoadScene(sceneName);
 	}
 
 	public static void ApplyPendingResumeTimersToScene(GameManager gm)
 	{
-		if (pendingResumeData == null) return;
-		var data = pendingResumeData;
+		if (!pendingTimersRestore || activeSceneResumeData == null) return;
+		pendingTimersRestore = false;
+		var data = activeSceneResumeData;
 
 		MyTime.runTimer = Mathf.Max(0f, data.runTimer);
 		MyTime.difficultyTimer = Mathf.Max(0f, data.difficultyTimer);
@@ -590,16 +695,24 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		if (gm != null) gm.bossCurses = data.bossCurses;
 		RunStats.RestoreStats(data.runStats);
 		MoneyUtility.RestoreChestsPurchased(data.chestsPurchased);
+		// Re-apply RunUnlockables AFTER GameManager.Start()'s A_RunStarted has initialized pools.
+		RunUnlockables.RestoreRunUnlockables(data.banishedItems, data.pickedUpItems);
+		EnemyManager.Instance?.summonerController?.FastForwardToStageTimer(MyTime.stageTimer);
+
+		// On tiled maps (Forest/Graveyard), MyPlayer.Spawn ran during Awake before MyTime.OnNewStageStarted
+		// reset timeScale back to 1f — re-arm slow-mo + invulnerability grace now that Start() is done.
+		if (WasRestoredThisScene)
+			TriggerResumeGrace(0.35f, 2.5f, 2.5f);
 
 		Debug.Log($"IOSRunSaveManager: restored scene timers & run stats (runTimer={MyTime.runTimer:F1}s, stageTimer={MyTime.stageTimer:F1}s, chests={data.chestsPurchased}, curses={data.bossCurses})");
 	}
 
 	public static bool TryRestorePendingIntoLivePlayer(MyPlayer player)
 	{
-		if (pendingResumeData == null || player == null || player.inventory == null || DataManager.Instance == null)
+		if (!pendingPlayerRestore || activeSceneResumeData == null || player == null || player.inventory == null || DataManager.Instance == null)
 			return false;
 
-		var data = pendingResumeData;
+		var data = activeSceneResumeData;
 		var inv = player.inventory;
 		IsRestoringRun = true;
 		WasRestoredThisScene = true;
@@ -677,7 +790,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 				}
 			}
 
-			// Restore items in live scene context (RunUnlockables & MyPlayer.Instance are initialized)
+			// Restore items in live scene context (RunUnlockables null-guarded if GameManager.Start hasn't fired yet)
 			if (inv.itemInventory != null && data.items != null)
 			{
 				foreach (var si in data.items)
@@ -691,7 +804,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 					blood.RestoreStacks(data.demonicBloodStacks);
 			}
 
-			// Restore RunUnlockables after AddItem so pickedUpItems counts match the checkpoint exactly
+			// Restore RunUnlockables if already initialized (will also be re-applied after A_RunStarted in GameManager.Start)
 			RunUnlockables.RestoreRunUnlockables(data.banishedItems, data.pickedUpItems);
 
 			// Replace permanent modifiers cleanly to prevent duplicates
@@ -731,7 +844,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		{
 			Debug.LogWarning("IOSRunSaveManager: failed restoring live player inventory: " + e.Message);
 			IsRestoringRun = false;
-			pendingResumeData = null;
+			pendingPlayerRestore = false;
 			return false;
 		}
 	}
@@ -740,9 +853,9 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 	{
 		try
 		{
-			if (pendingResumeData != null && player != null && player.inventory != null)
+			if (activeSceneResumeData != null && player != null && player.inventory != null)
 			{
-				var data = pendingResumeData;
+				var data = activeSceneResumeData;
 				var inv = player.inventory;
 				if (inv.playerStats != null)
 				{
@@ -758,7 +871,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		finally
 		{
 			IsRestoringRun = false;
-			pendingResumeData = null;
+			pendingPlayerRestore = false;
 		}
 	}
 }

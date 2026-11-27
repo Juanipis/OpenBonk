@@ -61,6 +61,11 @@ namespace Assets.Scripts.Managers
 		private void Start()
 		{
 			summonerController = new SummonerController();
+			if (IOSRunSaveManager.HasActiveSceneResume || IOSRunSaveManager.WasRestoredThisScene)
+			{
+				float resumedStageTime = IOSRunSaveManager.GetActiveSceneStageTimer();
+				if (resumedStageTime > 0f) summonerController.FastForwardToStageTimer(resumedStageTime);
+			}
 		}
 
 		private void OnDestroy()

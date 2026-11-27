@@ -3682,7 +3682,15 @@ public class MapGenerationController : MonoBehaviour
 	{
 		A_PreGeneration?.Invoke();
 		isGenerating = true;
-		mapSeed = UnityEngine.Random.Range(0, int.MaxValue);
+		if (IOSRunSaveManager.TryGetResumedMapSeed(out int resumedMapSeed))
+		{
+			mapSeed = resumedMapSeed;
+			UnityEngine.Random.InitState(mapSeed);
+		}
+		else
+		{
+			mapSeed = UnityEngine.Random.Range(0, int.MaxValue);
+		}
 		gameManager.CreateInstances();
 		StageData stage = MapController.currentStage;
 		MapData map = MapController.currentMap;
