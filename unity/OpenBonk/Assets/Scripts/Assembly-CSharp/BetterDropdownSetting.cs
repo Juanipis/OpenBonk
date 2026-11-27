@@ -33,7 +33,7 @@ public class BetterDropdownSetting : BetterSetting
 	{
 		if (title == null) return;
 		int current = GetValue();
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		if (_settingName == "resolution" && (options == null || current < 0 || current >= options.Length))
 		{
 			title.text = $"{UnityEngine.Screen.width}x{UnityEngine.Screen.height}";

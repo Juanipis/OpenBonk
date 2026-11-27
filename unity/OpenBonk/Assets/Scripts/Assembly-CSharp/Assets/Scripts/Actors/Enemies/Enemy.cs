@@ -303,13 +303,17 @@ namespace Assets.Scripts.Actors.Enemies
 
 		public Transform followTarget { get; private set; }
 
+		private static int cachedEnemyLayer = -1;
+		private static readonly RaycastHit[] teleportRaycastBuffer = new RaycastHit[10];
+
 		public void InitEnemy(uint id, EnemyData enemyData, Vector3 pos, int waveNumber, EEnemyFlag flag = EEnemyFlag.None, bool canBeElite = true, float extraSizeMultiplier = 1f)
 		{
 			// Core of the original pooled-enemy initialization. Teleport, status
 			// effects, boss-specific setup and special attacks still need recovery.
 			deathFunctionCalled = false;
 			gameObject.SetActive(true);
-			gameObject.layer = LayerMask.NameToLayer("Enemy");
+			if (cachedEnemyLayer < 0) cachedEnemyLayer = LayerMask.NameToLayer("Enemy");
+			gameObject.layer = cachedEnemyLayer;
 			this.enemyData = enemyData;
 			this.id = id;
 			this.waveNumber = waveNumber;
@@ -332,6 +336,13 @@ namespace Assets.Scripts.Actors.Enemies
 			renderTransform.localScale = Vector3.one;
 			renderTransform.localRotation = Quaternion.Euler(enemyData.rendererRotationOffset);
 			enemyRenderer.Set(enemyData);
+#if UNITY_IOS && !UNITY_EDITOR
+			if (renderer != null)
+			{
+				bool disableShadows = Assets.Scripts.Managers.EnemyManager.Instance != null && Assets.Scripts.Managers.EnemyManager.Instance.numEnemies > 180 && !IsStageBoss() && !IsBoss();
+				renderer.shadowCastingMode = disableShadows ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
+			}
+#endif
 			dissolve.enabled = false;
 			float renderHeight = renderer.bounds.size.y;
 			size *= extraSizeMultiplier;
@@ -378,7 +389,9 @@ namespace Assets.Scripts.Actors.Enemies
 				maxStayAtDistance = enemyData.maxStayAtDistance * distanceScale;
 				startTeleportThresholdDistance = maxStayAtDistance * 1.5f;
 			}
-			debuffCounts = new Dictionary<EDebuff, int> { [EDebuff.Stun] = 0, [EDebuff.Freeze] = 0 };
+			if (debuffCounts == null) debuffCounts = new Dictionary<EDebuff, int>(2);
+			debuffCounts[EDebuff.Stun] = 0;
+			debuffCounts[EDebuff.Freeze] = 0;
 			CheckStatusSymbols();
 			A_EnemySpawned?.Invoke(this);
 			if (IsBoss()) A_TargetOfInterestSpawn?.Invoke(this);
@@ -867,9 +880,12 @@ namespace Assets.Scripts.Actors.Enemies
 
 		public void ClearAllDebuffs()
 		{
-			foreach (EnemyDebuff debuff in new List<EnemyDebuff>(debuffs.Values))
-				RemoveDebuff(debuff.GetDebuffType(), true);
-			debuffs.Clear();
+			if (debuffs.Count > 0)
+			{
+				foreach (EnemyDebuff debuff in new List<EnemyDebuff>(debuffs.Values))
+					RemoveDebuff(debuff.GetDebuffType(), true);
+				debuffs.Clear();
+			}
 			debuffsToAdd.Clear();
 			debuffsToRemove.Clear();
 		}
@@ -933,8 +949,8 @@ namespace Assets.Scripts.Actors.Enemies
 			else if (candidate.x < MapInfo.mapBoundsLower.x) candidate.x = MapInfo.mapBoundsLower.x + 1f;
 			if (candidate.z > MapInfo.mapBoundsUpper.z) candidate.z = MapInfo.mapBoundsUpper.z - 1f;
 			else if (candidate.z < MapInfo.mapBoundsLower.z) candidate.z = MapInfo.mapBoundsLower.z + 1f;
-			RaycastHit[] hits = Physics.RaycastAll(candidate + Vector3.up * 999f, Vector3.down, 9999f, GameManager.Instance.whatIsGroundAndObjects);
-			RaycastHit hit = SpawnPositions.FindHitClosestToPlayerY(hits, out bool found, true);
+			int hitCount = Physics.RaycastNonAlloc(candidate + Vector3.up * 999f, Vector3.down, teleportRaycastBuffer, 9999f, GameManager.Instance.whatIsGroundAndObjects);
+			RaycastHit hit = SpawnPositions.FindHitClosestToPlayerY(teleportRaycastBuffer, hitCount, out bool found, true);
 			if (!found) return;
 			lastTeleportTime = MyTime.time;
 			StartCoroutine(StartTeleporting(hit.point + Vector3.up * (meshHeight * .5f)));

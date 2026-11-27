@@ -118,6 +118,7 @@ Shader "MK/Toon/Built-in/Standard/Simple" {
 			#pragma multi_compile __ _MK_IRIDESCENCE_DEFAULT
 			#pragma multi_compile __ _MK_VERTEX_ANIMATION_NOISE
 			#pragma multi_compile_fwdbase
+			#pragma multi_compile_fog
 			#include "UnityCG.cginc"
 			#include "Lighting.cginc"
 			#include "AutoLight.cginc"
@@ -137,9 +138,10 @@ Shader "MK/Toon/Built-in/Standard/Simple" {
 			float _Specular, _WrappedLighting, _ReceiveShadows;
 			float4 _GoochDarkColor, _GoochBrightColor, _SpecularColor;
 			struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; float3 normal : NORMAL; float4 color : COLOR; };
-			struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 worldNormal : TEXCOORD1; float3 worldPos : TEXCOORD2; SHADOW_COORDS(3) float4 color : COLOR; };
+			struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 worldNormal : TEXCOORD1; float3 worldPos : TEXCOORD2; SHADOW_COORDS(3) UNITY_FOG_COORDS(4) float4 color : COLOR; };
 			v2f vert(appdata v) {
 				v2f o;
+				UNITY_INITIALIZE_OUTPUT(v2f, o);
 				v.vertex = MKToonNoiseAnimateVertex(v.vertex, v.normal);
 				o.pos = UnityObjectToClipPos(v.vertex);
 				o.uv = TRANSFORM_TEX(v.uv, _AlbedoMap);
@@ -147,6 +149,7 @@ Shader "MK/Toon/Built-in/Standard/Simple" {
 				o.worldNormal = UnityObjectToWorldNormal(v.normal);
 				o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
 				TRANSFER_SHADOW(o);
+				UNITY_TRANSFER_FOG(o, o.pos);
 				return o;
 			}
 			float4 frag(v2f i) : SV_Target {
@@ -190,7 +193,9 @@ Shader "MK/Toon/Built-in/Standard/Simple" {
 				float3 iridescenceColor = tex2D(_IridescenceRamp, float2(iridescence, 0.5)).rgb * _IridescenceColor.rgb;
 				albedo.rgb = lerp(albedo.rgb, iridescenceColor * iridescence, iridescence * _IridescenceColor.a);
 				#endif
-				return float4(albedo.rgb, albedo.a);
+				float4 result = float4(albedo.rgb, albedo.a);
+				UNITY_APPLY_FOG(i.fogCoord, result);
+				return result;
 			}
 			ENDHLSL
 		}

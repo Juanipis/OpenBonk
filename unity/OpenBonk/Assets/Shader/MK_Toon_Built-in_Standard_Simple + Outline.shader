@@ -129,6 +129,7 @@ Shader "MK/Toon/Built-in/Standard/Simple + Outline" {
 			#pragma multi_compile __ _MK_VERTEX_ANIMATION_SINE
 			#pragma multi_compile __ _MK_VERTEX_ANIMATION_STUTTER
 			#pragma multi_compile_fwdbase
+			#pragma multi_compile_fog
 			#include "UnityCG.cginc"
 			#include "MKToonVertexAnimation.cginc"
 			#include "Lighting.cginc"
@@ -150,9 +151,10 @@ Shader "MK/Toon/Built-in/Standard/Simple + Outline" {
 			float _Specular, _WrappedLighting, _ReceiveShadows;
 			float4 _GoochDarkColor, _GoochBrightColor, _SpecularColor;
 			struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; float3 normal : NORMAL; float4 color : COLOR; };
-			struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 worldNormal : TEXCOORD1; float3 worldPos : TEXCOORD2; SHADOW_COORDS(3) float4 color : COLOR; };
+			struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 worldNormal : TEXCOORD1; float3 worldPos : TEXCOORD2; SHADOW_COORDS(3) UNITY_FOG_COORDS(4) float4 color : COLOR; };
 			v2f vert(appdata v) {
 				v2f o;
+				UNITY_INITIALIZE_OUTPUT(v2f, o);
 				v.vertex = MKToonAnimateVertex(v.vertex);
 				o.pos = UnityObjectToClipPos(v.vertex);
 				o.uv = TRANSFORM_TEX(v.uv, _AlbedoMap);
@@ -160,6 +162,7 @@ Shader "MK/Toon/Built-in/Standard/Simple + Outline" {
 				o.worldNormal = UnityObjectToWorldNormal(v.normal);
 				o.worldPos = mul(unity_ObjectToWorld, v.vertex).xyz;
 				TRANSFER_SHADOW(o);
+				UNITY_TRANSFER_FOG(o, o.pos);
 				return o;
 			}
 			float4 frag(v2f i) : SV_Target {
@@ -210,7 +213,9 @@ Shader "MK/Toon/Built-in/Standard/Simple + Outline" {
 				float3 iridescenceColor = tex2D(_IridescenceRamp, float2(iridescence, 0.5)).rgb * _IridescenceColor.rgb;
 				albedo.rgb = lerp(albedo.rgb, iridescenceColor * iridescence, iridescence * _IridescenceColor.a);
 				#endif
-				return float4(albedo.rgb, 1.0);
+				float4 result = float4(albedo.rgb, 1.0);
+				UNITY_APPLY_FOG(i.fogCoord, result);
+				return result;
 			}
 			ENDHLSL
 		}
@@ -226,6 +231,7 @@ Shader "MK/Toon/Built-in/Standard/Simple + Outline" {
 			#pragma multi_compile __ _MK_VERTEX_ANIMATION_SINE
 			#pragma multi_compile __ _MK_VERTEX_ANIMATION_STUTTER
 			#pragma multi_compile __ _MK_OUTLINE_NOISE
+			#pragma multi_compile_fog
 			#include "UnityCG.cginc"
 			#include "MKToonVertexAnimation.cginc"
 			float _Outline, _OutlineSize, _OutlineNoise;
@@ -233,19 +239,21 @@ Shader "MK/Toon/Built-in/Standard/Simple + Outline" {
 			float4 _OutlineColor, _AlbedoMap_ST, _AlbedoColor;
 			float _AlphaClipping, _AlphaCutoff;
 			struct outlineInput { float4 vertex : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; float4 color : COLOR; };
-			struct outlineOutput { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float4 color : COLOR; };
+			struct outlineOutput { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; UNITY_FOG_COORDS(1) float4 color : COLOR; };
 			outlineOutput vertOutline(outlineInput v) {
 				outlineOutput o;
+				UNITY_INITIALIZE_OUTPUT(outlineOutput, o);
 				v.vertex = MKToonAnimateVertex(v.vertex);
 				o.pos = UnityObjectToClipPos(v.vertex);
 				o.uv = TRANSFORM_TEX(v.uv, _AlbedoMap);
 				o.color = v.color;
 				float3 worldNormal = UnityObjectToWorldNormal(v.normal);
-				float3 projected = normalize(mul(UNITY_MATRIX_VP, float4(worldNormal, 0)).xyz);
+				float3 projRaw = mul(UNITY_MATRIX_VP, float4(worldNormal, 0)).xyz;
+				float3 projected = projRaw * rsqrt(max(dot(projRaw, projRaw), 1e-8));
 				float aspectCorrection = 1.777778 / (_ScreenParams.x / _ScreenParams.y);
 				float outlineSize = _OutlineSize;
 				#if defined(_MK_OUTLINE_NOISE)
-					precise float3 positionDirection = v.vertex.xyz * rsqrt(dot(v.vertex.xyz, v.vertex.xyz));
+					precise float3 positionDirection = v.vertex.xyz * rsqrt(max(dot(v.vertex.xyz, v.vertex.xyz), 1e-8));
 					precise float noise = dot(positionDirection, float3(26246.8613, 88296.1172, 8913.5625));
 					noise = sin(noise);
 					noise = frac(noise * 987654.562);
@@ -253,17 +261,21 @@ Shader "MK/Toon/Built-in/Standard/Simple + Outline" {
 					outlineSize = _OutlineNoise * offset + _OutlineSize;
 				#endif
 				o.pos.xy += (projected.xy / _ScreenParams.xy) * (2.0 * outlineSize) * aspectCorrection * (_ScreenParams.x / 3840.0);
+				UNITY_TRANSFER_FOG(o, o.pos);
 				return o;
 			}
 			float4 fragOutline(outlineOutput i) : SV_Target {
 				clip(_Outline - 2.5);
+				float4 col;
 				#if defined(_MK_ALBEDO_MAP)
 					if (_AlphaClipping > 0.5) clip(tex2D(_AlbedoMap, i.uv).a * _AlbedoColor.a - _AlphaCutoff + 0.000061);
-					return float4(_OutlineColor.rgb, 1);
+					col = float4(_OutlineColor.rgb, 1);
 				#else
 					if (_AlphaClipping > 0.5) clip(i.color.a * _AlbedoColor.a - _AlphaCutoff + 0.000061);
-					return float4(i.color.rgb * _OutlineColor.rgb, 1);
+					col = float4(i.color.rgb * _OutlineColor.rgb, 1);
 				#endif
+				UNITY_APPLY_FOG(i.fogCoord, col);
+				return col;
 			}
 			ENDHLSL
 		}

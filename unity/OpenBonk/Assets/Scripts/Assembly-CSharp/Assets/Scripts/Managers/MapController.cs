@@ -35,6 +35,7 @@ namespace Assets.Scripts.Managers
 
 		public static void StartNewMap(RunConfig newRunConfig)
 		{
+			IOSRunSaveManager.ClearSavedRun();
 			Debug.Log($"MapController.StartNewMap: config={newRunConfig != null}, map={newRunConfig?.mapData?.name}, stage={newRunConfig?.stageData?.name}");
 			SceneManager.sceneLoaded -= LogLoadedScene;
 			SceneManager.sceneLoaded += LogLoadedScene;
@@ -163,6 +164,20 @@ namespace Assets.Scripts.Managers
 		public static bool HasPlayerInventory()
 		{
 			return inventory != null;
+		}
+
+		public static void PrepareResumedRun(RunConfig resumedConfig, int resumedStageIndex, bool resumedFinalBoss, PlayerInventory restoredInventory)
+		{
+			TryCleanupInventory();
+			OpenBonkMapLuaHooks.Reset();
+			reseting = false;
+			runConfig = resumedConfig;
+			currentMap = resumedConfig?.mapData;
+			currentStage = resumedConfig?.stageData;
+			index = resumedStageIndex;
+			isFinalBossStage = resumedFinalBoss;
+			inventory = restoredInventory;
+			A_NewRunStarted?.Invoke();
 		}
 
 		public static void TestMap(MapData mapData, StageData stageData)

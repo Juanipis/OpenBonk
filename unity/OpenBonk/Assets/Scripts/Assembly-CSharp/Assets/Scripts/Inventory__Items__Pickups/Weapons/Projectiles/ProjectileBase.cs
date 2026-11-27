@@ -124,15 +124,25 @@ namespace Assets.Scripts.Inventory__Items__Pickups.Weapons.Projectiles
 
 		protected abstract void MyUpdate();
 
+		private static int cachedGroundLayer = -1;
+		private static int cachedObjectLayer = -1;
+		private static int cachedEnemyLayer = -1;
+
 		protected virtual bool CheckCollision(Collider collider, Vector3 normal)
 		{
+			if (cachedEnemyLayer < 0)
+			{
+				cachedGroundLayer = LayerMask.NameToLayer("Ground");
+				cachedObjectLayer = LayerMask.NameToLayer("Object");
+				cachedEnemyLayer = LayerMask.NameToLayer("Enemy");
+			}
 			int layer = collider.gameObject.layer;
-			if (layer == LayerMask.NameToLayer("Ground") || layer == LayerMask.NameToLayer("Object"))
+			if (layer == cachedGroundLayer || layer == cachedObjectLayer)
 			{
 				HitOther(collider, normal);
 				return true;
 			}
-			if (layer == LayerMask.NameToLayer("Enemy")) return HitEnemy(collider, normal);
+			if (layer == cachedEnemyLayer) return HitEnemy(collider, normal);
 			return false;
 		}
 

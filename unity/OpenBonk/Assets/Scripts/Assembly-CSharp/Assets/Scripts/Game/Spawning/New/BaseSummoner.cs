@@ -48,6 +48,8 @@ namespace Assets.Scripts.Game.Spawning.New
 
 		private List<Enemy> spawnedEnemies = new List<Enemy>();
 
+		private readonly List<EnemyCard> affordableBuffer = new List<EnemyCard>(16);
+
 		public BaseSummoner(int id, List<EEnemy> defaultEnemies)
 		{
 			Init();
@@ -142,24 +144,29 @@ namespace Assets.Scripts.Game.Spawning.New
 
 		protected EnemyCard GetRandomCard(bool useWeights)
 		{
-			var affordable = new List<EnemyCard>();
-			foreach (EnemyCard card in isWaveMode ? waveModeCards : cards)
-				if (credits >= card.cost) affordable.Add(card);
-			if (affordable.Count == 0) return null;
+			affordableBuffer.Clear();
+			List<EnemyCard> source = isWaveMode ? waveModeCards : cards;
+			for (int i = 0; i < source.Count; i++)
+			{
+				EnemyCard card = source[i];
+				if (credits >= card.cost) affordableBuffer.Add(card);
+			}
+			if (affordableBuffer.Count == 0) return null;
 			if (!useWeights)
 			{
-				EnemyCard mostExpensive = affordable[0];
-				foreach (EnemyCard card in affordable) if (card.cost > mostExpensive.cost) mostExpensive = card;
+				EnemyCard mostExpensive = affordableBuffer[0];
+				for (int i = 1; i < affordableBuffer.Count; i++)
+					if (affordableBuffer[i].cost > mostExpensive.cost) mostExpensive = affordableBuffer[i];
 				return mostExpensive;
 			}
 			float total = 0f;
-			foreach (EnemyCard card in affordable) total += card.weight;
+			for (int i = 0; i < affordableBuffer.Count; i++) total += affordableBuffer[i].weight;
 			float choice = (float)MyRandom.random.NextDouble() * total;
 			float cumulative = 0f;
-			foreach (EnemyCard card in affordable)
+			for (int i = 0; i < affordableBuffer.Count; i++)
 			{
-				cumulative += card.weight;
-				if (cumulative > choice) return card;
+				cumulative += affordableBuffer[i].weight;
+				if (cumulative > choice) return affordableBuffer[i];
 			}
 			return null;
 		}

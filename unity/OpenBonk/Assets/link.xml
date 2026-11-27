@@ -1,0 +1,24 @@
+<linker>
+  <assembly fullname="Assembly-CSharp">
+    <type fullname="SaveManager" preserve="all"/>
+    <type fullname="SimpleEncryptor" preserve="all"/>
+    <type fullname="IOSRunSaveData" preserve="all"/>
+    <type fullname="IOSRunSaveWeapon" preserve="all"/>
+    <type fullname="IOSRunSaveTome" preserve="all"/>
+    <type fullname="IOSRunSaveItem" preserve="all"/>
+    <type fullname="IOSRunSaveStatMod" preserve="all"/>
+    <type fullname="Assets.Scripts.Saves___Serialization.*" preserve="all"/>
+    <type fullname="Assets.Scripts.Settings___Saves.*" preserve="all"/>
+  </assembly>
+  <assembly fullname="Newtonsoft.Json" preserve="all"/>
+  <assembly fullname="mscorlib">
+    <type fullname="System.Collections.Generic.HashSet`1" preserve="all"/>
+    <type fullname="System.Collections.Generic.Dictionary`2" preserve="all"/>
+    <type fullname="System.Collections.Generic.List`1" preserve="all"/>
+    <type fullname="System.Collections.Generic.IDictionary`2" preserve="all"/>
+  </assembly>
+  <assembly fullname="System">
+    <type fullname="System.Collections.Generic.HashSet`1" preserve="all"/>
+    <type fullname="System.Collections.Generic.SortedDictionary`2" preserve="all"/>
+  </assembly>
+</linker>

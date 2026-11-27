@@ -95,7 +95,11 @@ public class MyInputManager : MonoBehaviour
 
 	public static bool IsUsingController()
 	{
+#if UNITY_IOS && !UNITY_EDITOR
+		return IOSControllerBridge.Connected;
+#else
 		return false;
+#endif
 	}
 
 	private void CheckCurrentController()
@@ -105,10 +109,8 @@ public class MyInputManager : MonoBehaviour
 #if !OPENBONK_NO_REWIRED || UNITY_EDITOR
 	public static Player GetPlayer()
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
-		// The shipped Rewired integration has desktop backends only. Rewired's
-		// core assembly can still load on Android, but it cannot provide the
-		// game's player/controller there. Avoid touching its global input state.
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+		// The shipped Rewired integration has desktop backends only.
 		return null;
 #else
 		if (player == null && ReInput.isReady)
@@ -127,7 +129,7 @@ public class MyInputManager : MonoBehaviour
 
 	public static bool GetButton(string action)
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		return AndroidNativeInput.GetButton(action);
 #else
 		Player rewiredPlayer = GetPlayer();
@@ -137,7 +139,7 @@ public class MyInputManager : MonoBehaviour
 
 	public static bool GetButtonDown(string action)
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		return AndroidNativeInput.GetButtonDown(action);
 #else
 		Player rewiredPlayer = GetPlayer();
@@ -147,7 +149,7 @@ public class MyInputManager : MonoBehaviour
 
 	public static bool GetButtonUp(string action)
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		return AndroidNativeInput.GetButtonUp(action);
 #else
 		Player rewiredPlayer = GetPlayer();
@@ -157,7 +159,7 @@ public class MyInputManager : MonoBehaviour
 
 	public static float GetAxis(string action)
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		return AndroidNativeInput.GetAxis(action);
 #else
 		Player rewiredPlayer = GetPlayer();
@@ -185,7 +187,7 @@ public class MyInputManager : MonoBehaviour
 
 	public static void RefreshHorizontalNavigationForChests(bool isChestWindowOpen)
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		var controls = SaveManager.Instance != null && SaveManager.Instance.config != null ? SaveManager.Instance.config.cfControlSettings : null;
 		if (controls != null) AndroidNativeInput.RefreshChestHorizontalNavigation(isChestWindowOpen, controls.horizontal_navigation == 1);
 #endif

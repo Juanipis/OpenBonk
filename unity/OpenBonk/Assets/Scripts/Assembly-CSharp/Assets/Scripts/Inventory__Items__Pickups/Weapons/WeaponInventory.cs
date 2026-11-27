@@ -82,6 +82,14 @@ namespace Assets.Scripts.Inventory__Items__Pickups.Weapons
 			return hasAimableWeapon;
 		}
 
+		public void RecalculateState()
+		{
+			hasAimableWeapon = false;
+			foreach (WeaponBase weapon in weapons.Values)
+				if (weapon != null && weapon.weaponData != null && weapon.weaponData.hasCrosshair) { hasAimableWeapon = true; break; }
+			CheckMaxed();
+		}
+
 		public void Cleanup()
 		{
 			foreach (WeaponBase weapon in weapons.Values) weapon.Cleanup();

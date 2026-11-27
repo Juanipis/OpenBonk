@@ -10,39 +10,44 @@ using UnityEngine;
 // One bounded, persistent Lua table per acquired item type in a run.
 internal sealed class OpenBonkLuaItemSession : IDisposable
 {
-#if UNITY_ANDROID && !UNITY_EDITOR
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+#if UNITY_IOS
+    private const string LuaLib = "__Internal";
+#else
+    private const string LuaLib = "megabonk_lua";
+#endif
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern IntPtr megabonk_lua_session_create(byte[] source, byte[] error, UIntPtr errorSize);
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int megabonk_lua_session_event(IntPtr state, byte[] name, double input, out double value, byte[] error, UIntPtr errorSize);
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int megabonk_lua_session_tick_actions(IntPtr state, double stacks, [Out] double[] values, byte[] error, UIntPtr errorSize);
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int megabonk_lua_session_tick_context_v2(IntPtr state, double stacks, int healthAvailable, double hp, double maxHp, double shield, double maxShield, double time, int levelAvailable, int level, int managerAvailable, double managerTime, [Out] double[] values, byte[] error, UIntPtr errorSize);
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int megabonk_lua_session_tick_context_v3(IntPtr state, double stacks, int healthAvailable, double hp, double maxHp, double shield, double maxShield, double time, int levelAvailable, int level, int managerAvailable, double managerTime, [Out] double[] values, byte[] error, UIntPtr errorSize);
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int megabonk_lua_session_map_enemy(IntPtr state, byte[] name, int stage, byte[] enemy, out double value, byte[] error, UIntPtr errorSize);
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int megabonk_lua_session_pre_attack(IntPtr state, double stacks, int hasTarget, int boss, int elite,
         double targetHealth, int element, int critical, double procCoefficient, out double value, byte[] error, UIntPtr errorSize);
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int megabonk_lua_session_on_hit(IntPtr state, double stacks, int hasTarget, int boss, int elite,
         double targetHealth, int element, int critical, double procCoefficient, double damage, out double value, byte[] error, UIntPtr errorSize);
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int megabonk_lua_session_on_hit_actions(IntPtr state, double stacks, int hasTarget, int boss, int elite,
         double targetHealth, int element, int critical, double procCoefficient, double damage, [Out] double[] values, byte[] error, UIntPtr errorSize);
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int megabonk_lua_session_enemy_killed(IntPtr state, double stacks, int hasTarget, int boss, int elite,
         double targetHealth, int element, int critical, double procCoefficient, double damage, out double value, byte[] error, UIntPtr errorSize);
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int megabonk_lua_session_enemy_killed_actions_v2(IntPtr state, double stacks, int hasTarget, int boss, int elite,
         double targetHealth, int element, int critical, double procCoefficient, double damage, [Out] double[] values, byte[] error, UIntPtr errorSize);
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int megabonk_lua_session_player_damage(IntPtr state, int after, double damage, double stacks,
         double hp, double maxHp, double shield, double maxShield, int shieldHit,
         int hasEnemy, int boss, int elite, int element, int critical, out double value, byte[] error, UIntPtr errorSize);
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern void megabonk_lua_session_destroy(IntPtr state);
 #endif
     private readonly string id;
@@ -55,7 +60,7 @@ internal sealed class OpenBonkLuaItemSession : IDisposable
         try
         {
             if (string.IsNullOrEmpty(source) || source.IndexOf('\0') >= 0 || Encoding.UTF8.GetByteCount(source) > 65536) throw new ArgumentException("invalid script");
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
             var error = new byte[256];
             state = megabonk_lua_session_create(Encoding.UTF8.GetBytes(source + "\0"), error, (UIntPtr)error.Length);
             if (state == IntPtr.Zero) throw new InvalidOperationException(Error(error));
@@ -72,7 +77,7 @@ internal sealed class OpenBonkLuaItemSession : IDisposable
         if (unavailable || state == IntPtr.Zero) return false;
         try
         {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
             var error = new byte[256];
             int status;
             double value;
@@ -112,7 +117,7 @@ internal sealed class OpenBonkLuaItemSession : IDisposable
         if (!IsAvailable) return false;
         try
         {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
             var error = new byte[256];
             int status = megabonk_lua_session_map_enemy(state, Encoding.UTF8.GetBytes(name + "\0"), stage,
                 Encoding.UTF8.GetBytes(enemy + "\0"), out double value, error, (UIntPtr)error.Length);
@@ -131,7 +136,7 @@ internal sealed class OpenBonkLuaItemSession : IDisposable
         if (!IsAvailable) return false;
         try
         {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
             var error = new byte[256]; var values = new double[4];
             var target = enemy != null ? enemy : context?.enemy;
             int status = megabonk_lua_session_enemy_killed_actions_v2(state, stacks, target != null ? 1 : 0,
@@ -155,7 +160,7 @@ internal sealed class OpenBonkLuaItemSession : IDisposable
         if (!IsAvailable) return false;
         try
         {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
             var error = new byte[256]; var values = new double[3];
             int status = megabonk_lua_session_tick_context_v3(state, stacks, health != null ? 1 : 0,
                 health != null ? health.hp : 0, health != null ? health.maxHp : 0,
@@ -177,7 +182,7 @@ internal sealed class OpenBonkLuaItemSession : IDisposable
         if (unavailable || state == IntPtr.Zero || hit == null || hit.enemy == null) return false;
         try
         {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
             var error = new byte[256]; var values = new double[5]; var target = hit.enemy;
             int status = megabonk_lua_session_on_hit_actions(state, stacks, 1, target.IsBoss() ? 1 : 0, target.IsElite() ? 1 : 0,
                 target.hp, (int)hit.element, hit.crit ? 1 : 0, hit.procCoefficient, hit.damage, values, error, (UIntPtr)error.Length);
@@ -192,7 +197,7 @@ internal sealed class OpenBonkLuaItemSession : IDisposable
     private static string Error(byte[] buffer) { int end = Array.IndexOf(buffer, (byte)0); return Encoding.UTF8.GetString(buffer, 0, end < 0 ? buffer.Length : end); }
     public void Dispose()
     {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
         if (state != IntPtr.Zero) megabonk_lua_session_destroy(state);
 #endif
         state = IntPtr.Zero; unavailable = true;

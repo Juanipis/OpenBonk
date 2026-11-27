@@ -68,7 +68,7 @@ public class MinimapArrowPlayRunner : MonoBehaviour
             target.position = Vector3.right * 100f;
             update.Invoke(map, null);
             Require(Vector3.Distance(arrow.transform.position, map.transform.position + new Vector3(16f, -20f, 0f)) < .01f, "far target marker position");
-            Require(Quaternion.Angle(arrow.transform.rotation, Quaternion.Euler(0, 90, 0)) < .01f, "far target marker rotation");
+            Require(Vector3.Dot(arrow.transform.forward, Vector3.down) > 0.99f && Vector3.Dot(arrow.transform.up, Vector3.right) > 0.99f, "far target marker rotation");
             target.position = Vector3.right * 5f; update.Invoke(map, null);
             Require(!arrow.gameObject.activeSelf, "near target hides marker");
             target.position = Vector3.forward * 100f; update.Invoke(map, null); update.Invoke(map, null);

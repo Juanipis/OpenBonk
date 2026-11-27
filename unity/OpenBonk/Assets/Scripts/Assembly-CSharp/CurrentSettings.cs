@@ -259,7 +259,7 @@ public class CurrentSettings : MonoBehaviour
 	{
 		switch (name)
 		{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 			case "resolution": UpdateResolution((int)value, (int)oldValue); break;
 #endif
 			case "language": UpdateLanguage((int)value); break;
@@ -318,7 +318,12 @@ public class CurrentSettings : MonoBehaviour
 
 	private void UpdateResolution(int index, int oldValue)
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if UNITY_IOS && !UNITY_EDITOR
+		float[] scales = { 0.60f, 0.75f, 0.85f, 1.00f };
+		int clamped = index < 0 || index >= scales.Length ? 1 : index;
+		IOSUiReadability.SetUser3DScale(scales[clamped]);
+		A_ResolutionChanged?.Invoke(clamped);
+#elif UNITY_ANDROID && !UNITY_EDITOR
 		if (AndroidPerformanceSettings.OverrideActive) return;
 		var modes = ConfigSettingsUtility.GetMyResolutions();
 		if (index < 0 || index >= modes.Length) return;
@@ -378,24 +383,42 @@ public class CurrentSettings : MonoBehaviour
 
 	private void UpdateVSync(int i)
 	{
+#if UNITY_IOS && !UNITY_EDITOR
+		// Metal CADisplayLink always prevents tearing; keep vSyncCount at 0 so Application.targetFrameRate is respected.
+		QualitySettings.vSyncCount = 0;
+#else
 		QualitySettings.vSyncCount = i;
+#endif
 	}
 
 	private void UpdateMaxFps(int i)
 	{
+#if UNITY_IOS && !UNITY_EDITOR
+		QualitySettings.vSyncCount = 0;
+		IOSControllerBridge.SetDesiredTargetFps(i);
+#else
 		Application.targetFrameRate = i;
+#endif
 	}
 
 	private void UpdateShadowQuality(int i)
 	{
 		QualitySettings.shadows = (UnityEngine.ShadowQuality)i;
+#if UNITY_IOS && !UNITY_EDITOR
+		QualitySettings.shadowCascades = Mathf.Min(i * 2, 2);
+#else
 		QualitySettings.shadowCascades = i * 2;
+#endif
 	}
 
 	private void UpdateShadowResolution(int i)
 	{
 		QualitySettings.shadowResolution = (UnityEngine.ShadowResolution)i;
+#if UNITY_IOS && !UNITY_EDITOR
+		QualitySettings.shadowDistance = Mathf.Min(Mathf.Max(i, 1) * 40f, 40f);
+#else
 		QualitySettings.shadowDistance = i * 40f;
+#endif
 	}
 
 	private void UpdateTextureQuality(int i)

@@ -6,7 +6,7 @@ using UnityEngine.Localization.Settings;
 
 public class LocalizationPrewarmer : MonoBehaviour
 {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 	private static TMP_FontAsset uppercaseEnyeFallback;
 #endif
 	[Header("Font Assets per script group")]
@@ -69,7 +69,7 @@ public class LocalizationPrewarmer : MonoBehaviour
 		var fonts = new List<TMP_FontAsset> { notoDefault, notoJp, notoKo, notoSc, notoTc, notoTh };
 		fonts.RemoveAll(font => font == null || font == fontAsset);
 		fonts.Insert(0, fontAsset);
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		// The exported Noto atlas cannot accept newly generated glyphs on Android.
 		// Keep the missing uppercase Spanish character in a small writable atlas.
 		if (uppercaseEnyeFallback == null && notoDefault != null && notoDefault.sourceFontFile != null)

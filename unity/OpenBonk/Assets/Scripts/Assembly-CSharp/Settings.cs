@@ -113,7 +113,7 @@ public class Settings : MonoBehaviour
 		CreateGenericSettings(save, otherContent, config.cfOtherSettings);
 		if (btn_resetSettings != null)
 		{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 			btn_resetSettings.SetActive(true);
 #endif
 			btn_resetSettings.transform.SetAsLastSibling();
@@ -183,7 +183,7 @@ public class Settings : MonoBehaviour
 
 	public void ResetControls()
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		AndroidControllerBindings.Reset();
 		if (SaveManager.Instance != null && SaveManager.Instance.config != null && SaveManager.Instance.config.cfControlSettings != null && CurrentSettings.Instance != null)
 		{

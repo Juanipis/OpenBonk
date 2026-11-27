@@ -91,7 +91,7 @@ public abstract class BetterSetting : MonoBehaviour
 
 	private void CheckVisibility()
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		if (_settingName == "vsync" || _settingName == "keyboard_hold_to_wallrun") { gameObject.SetActive(false); return; }
 #endif
 		if (hiddenSettings.Contains(_settingName)) { gameObject.SetActive(false); return; }

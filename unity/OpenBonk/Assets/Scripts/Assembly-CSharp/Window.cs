@@ -79,7 +79,7 @@ public class Window : MonoBehaviour
 	private void DelayedButtonFocus()
 	{
 		MyButton target = savedBtn != null && !alwaysUseStartBtn ? savedBtn : startBtn;
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		if (target == null || !target.gameObject.activeInHierarchy || target.GetButton() == null || !target.GetButton().IsInteractable())
 		{
 			target = null;
@@ -109,7 +109,7 @@ public class Window : MonoBehaviour
 
 	protected void Update()
 	{
-#if UNITY_ANDROID
+#if (UNITY_ANDROID || UNITY_IOS)
 		// Inventory slots are regular Selectables rather than MyButtons. While one
 		// has focus, do not let recovery move selection back to the menu buttons.
 		var eventSystem = UnityEngine.EventSystems.EventSystem.current;

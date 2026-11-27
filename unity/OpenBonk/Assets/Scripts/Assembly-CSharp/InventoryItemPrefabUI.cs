@@ -4,13 +4,13 @@ using Assets.Scripts.Saves___Serialization.Progression.Achievements;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-#if UNITY_ANDROID
+#if (UNITY_ANDROID || UNITY_IOS)
 using UnityEngine.EventSystems;
 #endif
 using Assets.Scripts._Data;
 
 public class InventoryItemPrefabUI : MonoBehaviour
-#if UNITY_ANDROID
+#if (UNITY_ANDROID || UNITY_IOS)
 	, ISelectHandler, IDeselectHandler
 #endif
 {
@@ -24,7 +24,7 @@ public class InventoryItemPrefabUI : MonoBehaviour
 
 	private UnlockableBase item;
 
-#if UNITY_ANDROID
+#if (UNITY_ANDROID || UNITY_IOS)
 	private Button controllerButton;
 	private GameObject controllerSelection;
 #endif
@@ -34,7 +34,7 @@ public class InventoryItemPrefabUI : MonoBehaviour
 	private void Awake()
 	{
 		WeaponInventory.A_WeaponToggled += OnWeaponToggled;
-#if UNITY_ANDROID
+#if (UNITY_ANDROID || UNITY_IOS)
 		// This component is also used by encounter and death overlays. Their
 		// navigation belongs to other windows, so only extend the pause menu.
 		if (GetComponentInParent<PauseUi>(true) != null)
@@ -67,7 +67,7 @@ public class InventoryItemPrefabUI : MonoBehaviour
 	public void SetItem(UnlockableBase item)
 	{
 		this.item = item;
-#if UNITY_ANDROID
+#if (UNITY_ANDROID || UNITY_IOS)
 		if (controllerButton != null) controllerButton.interactable = item != null;
 #endif
 		if (lockedOverlay != null) lockedOverlay.SetActive(false);
@@ -113,7 +113,7 @@ public class InventoryItemPrefabUI : MonoBehaviour
 	public void SetUnavailable()
 	{
 		item = null;
-#if UNITY_ANDROID
+#if (UNITY_ANDROID || UNITY_IOS)
 		if (controllerButton != null) controllerButton.interactable = false;
 #endif
 		ClearTooltip();
@@ -129,7 +129,7 @@ public class InventoryItemPrefabUI : MonoBehaviour
 		toolTipObject.text = string.Empty;
 	}
 
-#if UNITY_ANDROID
+#if (UNITY_ANDROID || UNITY_IOS)
 	public void OnSelect(BaseEventData eventData)
 	{
 		if (controllerButton == null) return;

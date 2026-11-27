@@ -36,12 +36,20 @@ namespace Assets.Scripts.Camera
 
 		private Dictionary<Enemy, GameObject> enemyIconDictionary = new Dictionary<Enemy, GameObject>();
 
+		private readonly List<Transform> deadArrowKeys = new List<Transform>();
+
+		private float nextBossFindTime;
+
+		private int bossFindAttempts;
+
+		private float baseArrowScale = 25f;
+
 		private void Start()
 		{
+			if (arrowPrefab != null && arrowPrefab.localScale.x > 0.01f) baseArrowScale = arrowPrefab.localScale.x;
 			OpenBonkMinimapPolicy.Apply(minimapCamera);
 			TryFindBossSpawner();
-			Invoke(nameof(TryFindBossSpawner), 2f);
-			Invoke(nameof(TryFindBossSpawner), 5f);
+			nextBossFindTime = Time.time + 1f;
 			InteractableBossSpawner.A_BossSpawned += OnBossSpawnerInteract;
 			InteractableBossSpawner.A_BossDefeated += OnBossSpawnerCompleted;
 			Enemy.A_TargetOfInterestSpawn += OnEnemySpawn;
@@ -114,29 +122,42 @@ namespace Assets.Scripts.Camera
 
 		private void UpdateArrows()
 		{
-			foreach (MinimapArrow arrow in arrowDict.Values)
+			if (arrowDict.Count == 0 || MyPlayer.Instance == null || minimapCamera == null) return;
+			Vector3 playerPosition = MyPlayer.Instance.transform.position;
+			playerPosition.y = 0f;
+			float ortho = minimapCamera.orthographicSize;
+			float threshold = ortho * 0.95f;
+			float arrowScale = baseArrowScale * Mathf.Max(1f, ortho / 110f);
+			deadArrowKeys.Clear();
+
+			foreach (var pair in arrowDict)
 			{
-				Vector3 playerPosition = MyPlayer.Instance.transform.position;
-				Vector3 targetPosition = arrow.target.position;
-				playerPosition.y = targetPosition.y = 0f;
-				float distance = Vector3.Distance(playerPosition, targetPosition);
-				float threshold = minimapCamera.orthographicSize * 0.95f;
-				if (!arrow.gameObject.activeInHierarchy)
+				MinimapArrow arrow = pair.Value;
+				if (arrow == null || arrow.target == null)
 				{
-					if (distance > threshold) arrow.gameObject.SetActive(true);
+					deadArrowKeys.Add(pair.Key);
 					continue;
 				}
+				Vector3 targetPosition = arrow.target.position;
+				targetPosition.y = 0f;
+				float distance = Vector3.Distance(playerPosition, targetPosition);
 				if (distance < threshold)
 				{
-					arrow.gameObject.SetActive(false);
-					return;
+					if (arrow.gameObject.activeSelf) arrow.gameObject.SetActive(false);
+					continue;
 				}
+				if (!arrow.gameObject.activeSelf) arrow.gameObject.SetActive(true);
 				Vector3 direction = arrow.target.position - transform.position;
 				direction.y = 0f;
-				float angle = 90f - Mathf.Atan2(direction.z, direction.x) * Mathf.Rad2Deg;
-				arrow.transform.rotation = Quaternion.Euler(0f, angle, 0f);
-				arrow.transform.position = transform.position + direction.normalized * (minimapCamera.orthographicSize * 0.8f) + Vector3.down * 20f;
+				if (direction.sqrMagnitude < 0.0001f) continue;
+				// Quad mesh lies in local XY facing -Z; LookRotation(down, direction) lays it flat in XZ
+				// facing up toward the top-down minimap camera with its +Y chevron pointing at the target.
+				arrow.transform.rotation = Quaternion.LookRotation(Vector3.down, direction);
+				arrow.transform.position = transform.position + direction.normalized * (ortho * 0.8f) + Vector3.down * 20f;
+				arrow.transform.localScale = Vector3.one * arrowScale;
 			}
+
+			for (int i = 0; i < deadArrowKeys.Count; i++) RemoveArrow(deadArrowKeys[i]);
 		}
 
 		private void UpdateEnemyMinimapIcons()
@@ -147,7 +168,17 @@ namespace Assets.Scripts.Camera
 
 		private void TrySpotBossSpawner()
 		{
-			if (bossSpawner == null || bossSpotted) return;
+			if (bossSpawner == null)
+			{
+				if (bossFindAttempts < 20 && Time.time >= nextBossFindTime)
+				{
+					bossFindAttempts++;
+					nextBossFindTime = Time.time + 1f;
+					TryFindBossSpawner();
+				}
+				if (bossSpawner == null) return;
+			}
+			if (bossSpotted) return;
 			Vector3 playerPosition = MyPlayer.Instance.transform.position;
 			Vector3 bossPosition = bossSpawner.position;
 			playerPosition.y = bossPosition.y = 0f;
@@ -175,7 +206,7 @@ namespace Assets.Scripts.Camera
 		public void RemoveArrow(Transform transform)
 		{
 			if (!arrowDict.TryGetValue(transform, out MinimapArrow arrow)) return;
-			Destroy(arrow.gameObject);
+			if (arrow != null) Destroy(arrow.gameObject);
 			arrowDict.Remove(transform);
 		}
 
@@ -204,7 +235,11 @@ namespace Assets.Scripts.Camera
 
 		private void OnBossSpawnerCompleted(bool openedPortal)
 		{
-			if (bossSpawner != null && openedPortal) AddArrow(bossSpawner, portalColor);
+			if (bossSpawner == null || !openedPortal) return;
+			Transform portalTarget = bossSpawner;
+			if (bossSpawner.TryGetComponent<InteractableBossSpawner>(out var spawner) && spawner.portal != null)
+				portalTarget = spawner.portal.transform;
+			AddArrow(portalTarget, portalColor);
 		}
 	}
 }

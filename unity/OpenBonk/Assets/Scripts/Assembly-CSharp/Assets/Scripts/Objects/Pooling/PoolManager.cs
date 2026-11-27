@@ -319,7 +319,34 @@ namespace Assets.Scripts.Objects.Pooling
 			enemyStatusSymbolsPool = new ObjectPool<GameObject>(
 				() => CreatePooledItem(enemyStatusSymbolsPrefab, enemyStatusSymbolsPool, 100),
 				OnTakeFromPool, OnReturnedToPool, OnDestroyPoolObject, true, 10, 100);
+#if UNITY_IOS && !UNITY_EDITOR
+			if (enemyPool != null && enemyPrefab != null)
+				StartCoroutine(PrewarmEnemyPoolIOS());
+#endif
 		}
+
+#if UNITY_IOS && !UNITY_EDITOR
+		private System.Collections.IEnumerator PrewarmEnemyPoolIOS()
+		{
+			const int targetCount = 240;
+			const int perFrame = 30;
+			var temp = new List<GameObject>(perFrame);
+			while (enemyPool != null && enemyPool.CountAll < targetCount)
+			{
+				temp.Clear();
+				int batch = Mathf.Min(perFrame, targetCount - enemyPool.CountAll);
+				for (int i = 0; i < batch; i++)
+				{
+					GameObject obj = enemyPool.Get();
+					if (obj == null) break;
+					temp.Add(obj);
+				}
+				for (int i = 0; i < temp.Count; i++) enemyPool.Release(temp[i]);
+				if (temp.Count == 0) yield break;
+				yield return null;
+			}
+		}
+#endif
 
 		public DamageNumbers GetDamageNumber()
 		{

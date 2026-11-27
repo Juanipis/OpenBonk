@@ -50,8 +50,19 @@ public static class LocalizationBundleExport
 	[MenuItem("Megabonk/Export Linux Localization Bundles")]
 	public static void ExportLinuxLocalizationBundles()
 	{
+		ExportLocalizationBundlesFrom("Assets/StreamingAssets/aa/StandaloneLinux64");
+	}
+
+	[MenuItem("Megabonk/Export Windows Localization Bundles")]
+	public static void ExportWindowsLocalizationBundles()
+	{
+		ExportLocalizationBundlesFrom("Assets/StreamingAssets/aa/StandaloneWindows64");
+	}
+
+	private static void ExportLocalizationBundlesFrom(string relativeBundleRoot)
+	{
 		string projectRoot = Directory.GetParent(Application.dataPath).FullName;
-		string bundleRoot = Path.Combine(projectRoot, "Assets/StreamingAssets/aa/StandaloneLinux64");
+		string bundleRoot = Path.Combine(projectRoot, relativeBundleRoot);
 		string configured = Environment.GetEnvironmentVariable("OPENBONK_BUILD_ROOT");
 		string buildRoot = string.IsNullOrEmpty(configured) ? Path.GetFullPath(Path.Combine(projectRoot, "../../../build")) : Path.GetFullPath(configured);
 		string outputPath = Path.Combine(buildRoot, "android/localization-content.json");

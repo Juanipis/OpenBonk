@@ -20,6 +20,11 @@ namespace Assets.Scripts.Inventory__Items__Pickups.AbilitiesPassive.Implementati
 			PlayerXp.A_LevelUp -= OnLevelup;
 		}
 
+		public override void OnRestoreLevel(int level)
+		{
+			if (level > 0) OnLevelup(level);
+		}
+
 		private void OnLevelup(int level)
 		{
 			SetStat(new StatModifier { stat = EStat.XpIncreaseMultiplier, modifyType = EStatModifyType.Flat, modification = level * xpPerLevel });

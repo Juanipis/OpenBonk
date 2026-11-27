@@ -13,6 +13,8 @@ public class CombatExplosion : MonoBehaviour
 	[Header("Enemy")]
 	public float enemyKnockback;
 
+	private static readonly Collider[] overlapBuffer = new Collider[64];
+
 	private void Start()
 	{
 		Vector3 position = transform.position;
@@ -24,9 +26,11 @@ public class CombatExplosion : MonoBehaviour
 			if (playerKnockback > 0f) player.playerMovement.PushPlayer((direction + Vector3.up * 0.75f).normalized * playerKnockback);
 		}
 		if (enemyKnockback <= 0f) return;
-		foreach (Collider collider in Physics.OverlapSphere(position, radius, GameManager.Instance.whatIsEnemy))
+		int count = Physics.OverlapSphereNonAlloc(position, radius, overlapBuffer, GameManager.Instance.whatIsEnemy);
+		for (int i = 0; i < count; i++)
 		{
-			if (!EnemyManager.Instance.GetEnemy(collider, out Enemy enemy)) continue;
+			Collider collider = overlapBuffer[i];
+			if (collider == null || !EnemyManager.Instance.GetEnemy(collider, out Enemy enemy)) continue;
 			Vector3 offset = collider.transform.position - position;
 			float distanceFraction = (offset.magnitude - 1f) / radius;
 			float factor = distanceFraction < 0.3f ? 0.7f : 1f - Mathf.Min(1f, distanceFraction);

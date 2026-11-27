@@ -356,9 +356,20 @@ public class EffectManager : MonoBehaviour
 			PopupText("-" + ((int)dc.damage).ToString(), color, MyPlayer.Instance.transform.position + Vector3.up, 20);
 	}
 
+	private int damageNumbersFrame = -1;
+	private int damageNumbersThisFrame;
+	private int hitSfxFrame = -1;
+	private int hitSfxThisFrame;
+
 	public void NewDamageNumbers(DamageContainer dc, Enemy enemy)
 	{
 		if (SaveManager.Instance == null || SaveManager.Instance.config == null || SaveManager.Instance.config.cfVisualsSettings.damage_numbers == 0) return;
+#if UNITY_IOS && !UNITY_EDITOR
+		int frame = Time.frameCount;
+		if (damageNumbersFrame != frame) { damageNumbersFrame = frame; damageNumbersThisFrame = 0; }
+		if (damageNumbersThisFrame >= 8) return;
+		damageNumbersThisFrame++;
+#endif
 		PopupText(dc.damage, dc.GetColor(), enemy.transform.position + Vector3.up, 24);
 		if (dc.damageEffect == Assets.Scripts.Game.Combat.EDamageEffect.Megacrit)
 			PopupText(megaCritText, MyColorUtility.critMegaColor, enemy.transform.position + Vector3.up * 2f, 20);
@@ -494,6 +505,15 @@ public class EffectManager : MonoBehaviour
 		attackHit.transform.position = hitPos;
 		attackHit.transform.rotation = moveDir.sqrMagnitude < 1e-10f ? Quaternion.identity : Quaternion.LookRotation(-moveDir);
 		attackHit.pool = PoolManager.Instance.projectileHitPools[source];
+#if UNITY_IOS && !UNITY_EDITOR
+		if (useSfx)
+		{
+			int frame = Time.frameCount;
+			if (hitSfxFrame != frame) { hitSfxFrame = frame; hitSfxThisFrame = 0; }
+			if (hitSfxThisFrame >= 3) useSfx = false;
+			else hitSfxThisFrame++;
+		}
+#endif
 		attackHit.Play(hitEnemy, useSfx);
 	}
 

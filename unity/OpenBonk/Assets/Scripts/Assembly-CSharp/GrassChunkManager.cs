@@ -104,12 +104,14 @@ public class GrassChunkManager : MonoBehaviour
 		return new Vector2Int(Mathf.FloorToInt(transform.position.x / chunkSize), Mathf.FloorToInt(transform.position.z / chunkSize));
 	}
 
+	private readonly List<Vector2Int> chunksToRemove = new List<Vector2Int>();
+
 	private void UpdateChunks()
 	{
-		var remove = new List<Vector2Int>();
+		chunksToRemove.Clear();
 		foreach (var chunk in precomputedGrassPositions.Keys)
-			if (Vector2Int.Distance(chunk, currentChunk) > renderDistance) remove.Add(chunk);
-		foreach (var chunk in remove) precomputedGrassPositions.Remove(chunk);
+			if (Vector2Int.Distance(chunk, currentChunk) > renderDistance) chunksToRemove.Add(chunk);
+		for (int i = 0; i < chunksToRemove.Count; i++) precomputedGrassPositions.Remove(chunksToRemove[i]);
 		for (int x = -renderDistance; x <= renderDistance; x++)
 			for (int z = -renderDistance; z <= renderDistance; z++)
 			{

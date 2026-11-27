@@ -103,6 +103,11 @@ namespace Assets.Scripts.Utility
 			A_Tick?.Invoke();
 		}
 
+		public static bool IsSlowMotionActive()
+		{
+			return timescaleTimeRemaining > 0f && timeScale < 0.99f;
+		}
+
 		public static void SetTimeScale(float newTimeScale, float duration)
 		{
 			timeScale = newTimeScale;

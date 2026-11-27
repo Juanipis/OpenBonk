@@ -138,15 +138,22 @@ public static class PreserveItemIconPixels
         {
             var importer = AssetImporter.GetAtPath(path) as TextureImporter;
             if (importer == null) throw new Exception("Item icon is not a texture: " + path);
-            var settings = importer.GetPlatformTextureSettings("Android");
-            if (settings.overridden && settings.format == TextureImporterFormat.RGBA32 && settings.textureCompression == TextureImporterCompression.Uncompressed) continue;
-            settings.overridden = true;
-            settings.format = TextureImporterFormat.RGBA32;
-            settings.textureCompression = TextureImporterCompression.Uncompressed;
-            importer.SetPlatformTextureSettings(settings);
+            bool changed = false;
+            foreach (string platform in new[] { "Android", "iPhone" })
+            {
+                var settings = importer.GetPlatformTextureSettings(platform);
+                if (settings.overridden && settings.format == TextureImporterFormat.RGBA32 && settings.textureCompression == TextureImporterCompression.Uncompressed) continue;
+                settings.name = platform;
+                settings.overridden = true;
+                settings.format = TextureImporterFormat.RGBA32;
+                settings.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.SetPlatformTextureSettings(settings);
+                changed = true;
+            }
+            if (!changed) continue;
             importer.SaveAndReimport();
             updated++;
         }
-        Debug.Log($"PreserveItemIconPixels: checked {paths.Count} content icons; updated {updated} Android RGBA32 import overrides");
+        Debug.Log($"PreserveItemIconPixels: checked {paths.Count} content icons; updated {updated} RGBA32 import overrides");
     }
 }

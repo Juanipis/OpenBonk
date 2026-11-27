@@ -444,7 +444,12 @@ namespace Actors.Enemies
 
 		private float GetNextStepTime(float distanceToTarget)
 		{
-			if (distanceToTarget < 20f || MyTime.finalSwarmTimer > 60f) return MyTime.time;
+			if (distanceToTarget < 20f) return MyTime.time;
+#if UNITY_IOS && !UNITY_EDITOR
+			if (MyTime.finalSwarmTimer > 60f) return MyTime.time + UnityEngine.Random.Range(0.05f, 0.12f);
+#else
+			if (MyTime.finalSwarmTimer > 60f) return MyTime.time;
+#endif
 			if (distanceToTarget < 40f) return MyTime.time + 0.2f;
 			if (distanceToTarget < 80f) return MyTime.time + 0.5f;
 			if (distanceToTarget < 150f) return MyTime.time + 1f;

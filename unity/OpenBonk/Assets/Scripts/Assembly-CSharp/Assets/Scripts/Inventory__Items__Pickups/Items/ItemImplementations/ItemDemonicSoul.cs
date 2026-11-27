@@ -54,6 +54,19 @@ namespace Assets.Scripts.Inventory__Items__Pickups.Items.ItemImplementations
 			Enemy.A_EnemyDied -= OnEnemyDied;
 		}
 
+		public int GetStacks()
+		{
+			return stacks;
+		}
+
+		public void RestoreStacks(int savedStacks)
+		{
+			stacks = Mathf.Clamp(savedStacks, 0, maxStacks);
+			lastUsedStacks = stacks;
+			if (stacks > 0)
+				SetStat(new StatModifier { stat = EStat.DamageMultiplier, modifyType = EStatModifyType.Addition, modification = stacks * attackDamagePerStack });
+		}
+
 		public ItemDemonicSoul(ItemInventory itemInventoryRef)
 			: base(itemInventoryRef)
 		{

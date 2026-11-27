@@ -29,6 +29,10 @@ namespace Assets.Scripts.Inventory__Items__Pickups.AbilitiesPassive
 
 		public abstract EPassive GetPassiveType();
 
+		public virtual void OnRestoreLevel(int level)
+		{
+		}
+
 		public virtual string GetDescription(LocalizedString localizedString)
 		{
 			return localizedString.GetLocalizedString();

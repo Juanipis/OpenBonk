@@ -30,9 +30,54 @@ public static class AndroidNativeInput
 		return new Vector2(Mathf.Clamp(raw.x * scale, -1f, 1f), Mathf.Clamp(raw.y * scale, -1f, 1f));
 	}
 	internal static float CombineMoveAxis(float keyboard, float stick) => Mathf.Abs(keyboard) >= Mathf.Abs(stick) ? keyboard : stick;
+	internal static bool KeyHeld(KeyCode key)
+	{
+#if UNITY_IOS && !UNITY_EDITOR
+		return IOSControllerBridge.GetKey(key);
+#else
+		return Input.GetKey(key);
+#endif
+	}
+
+	internal static bool KeyDown(KeyCode key)
+	{
+#if UNITY_IOS && !UNITY_EDITOR
+		return IOSControllerBridge.GetKeyDown(key);
+#else
+		return Input.GetKeyDown(key);
+#endif
+	}
+
+	internal static bool KeyUp(KeyCode key)
+	{
+#if UNITY_IOS && !UNITY_EDITOR
+		return IOSControllerBridge.GetKeyUp(key);
+#else
+		return Input.GetKeyUp(key);
+#endif
+	}
+
+	internal static float AxisRaw(string name)
+	{
+#if UNITY_IOS && !UNITY_EDITOR
+		return IOSControllerBridge.GetAxisRaw(name);
+#else
+		return Input.GetAxisRaw(name);
+#endif
+	}
+
+	internal static float Axis(string name)
+	{
+#if UNITY_IOS && !UNITY_EDITOR
+		return IOSControllerBridge.GetAxis(name);
+#else
+		return Input.GetAxis(name);
+#endif
+	}
+
 	private static Vector2 MoveStick()
 	{
-		return ApplyMoveStickDeadZone(new Vector2(Input.GetAxisRaw("NativeStickMoveHorizontal"), Input.GetAxisRaw("NativeStickMoveVertical")));
+		return ApplyMoveStickDeadZone(new Vector2(AxisRaw("NativeStickMoveHorizontal"), AxisRaw("NativeStickMoveVertical")));
 	}
 
 	internal static void RefreshChestHorizontalNavigation(bool chestOpen, bool allowAD)
@@ -75,12 +120,15 @@ public static class AndroidNativeInput
 
 	internal static void SampleTriggers()
 	{
+#if UNITY_IOS && !UNITY_EDITOR
+		IOSControllerBridge.Sample();
+#endif
 		AndroidTouchInput.Sample();
-		float left = Input.GetAxisRaw("NativeAimTrigger"), right = Input.GetAxisRaw("NativeMapTrigger");
+		float left = AxisRaw("NativeAimTrigger"), right = AxisRaw("NativeMapTrigger");
 		SampleAction(aimTrigger, "Aim", left, right);
 		SampleAction(mapTrigger, "MapOverlay", left, right);
 		SampleAction(jumpButton, "Jump", left, right);
-		physicalJumpButton.Sample(IsButtonPressed("Jump", Input.GetKey, Input.GetKey), BoundAnalog("Jump", left, right));
+		physicalJumpButton.Sample(IsButtonPressed("Jump", KeyHeld, KeyHeld), BoundAnalog("Jump", left, right));
 		SampleAction(interactButton, "Interact", left, right);
 		SampleAction(slideButton, "Slide", left, right);
 		SampleAction(resetButton, "QuickReset", left, right);
@@ -93,7 +141,7 @@ public static class AndroidNativeInput
 	private static void SampleAction(TriggerState state, string action, float left, float right)
 	{
 		bool wasHeld = state.held;
-		state.Sample(IsButtonPressed(action, Input.GetKey, Input.GetKey) || AndroidTouchInput.Held(action), BoundAnalog(action, left, right));
+		state.Sample(IsButtonPressed(action, KeyHeld, KeyHeld) || AndroidTouchInput.Held(action), BoundAnalog(action, left, right));
 		// Preserve a tap that began and ended between two input samples.
 		if (!wasHeld && !state.held && AndroidTouchInput.Down(action) && AndroidTouchInput.Up(action))
 			state.down = state.up = true;
@@ -114,63 +162,63 @@ public static class AndroidNativeInput
 	{
 		if (Matches(action, "Move Horizontal"))
 		{
-			return CombineMoveAxis(CombineMoveAxis(Input.GetAxis("NativeMoveHorizontal"), MoveStick().x), AndroidTouchInput.Move.x);
+			return CombineMoveAxis(CombineMoveAxis(Axis("NativeMoveHorizontal"), MoveStick().x), AndroidTouchInput.Move.x);
 		}
 		if (Matches(action, "UIHorizontal"))
 		{
-			#if UNITY_ANDROID && !UNITY_EDITOR
-			return Input.GetAxisRaw(restrictChestHorizontal ? ChestHorizontalAxis : HorizontalAxis);
+			#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+			return AxisRaw(restrictChestHorizontal ? ChestHorizontalAxis : HorizontalAxis);
 			#else
-			return Input.GetAxis(restrictChestHorizontal ? ChestHorizontalAxis : HorizontalAxis);
+			return Axis(restrictChestHorizontal ? ChestHorizontalAxis : HorizontalAxis);
 			#endif
 		}
 		if (Matches(action, "Move Vertical"))
 		{
-			return CombineMoveAxis(CombineMoveAxis(Input.GetAxis("NativeMoveVertical"), MoveStick().y), AndroidTouchInput.Move.y);
+			return CombineMoveAxis(CombineMoveAxis(Axis("NativeMoveVertical"), MoveStick().y), AndroidTouchInput.Move.y);
 		}
 		if (Matches(action, "UIVertical"))
 		{
-			return Input.GetAxis("Vertical");
+			return Axis("Vertical");
 		}
 		if (Matches(action, "Look Horizontal"))
 		{
-			return CombineMoveAxis(Input.GetAxis("ControllerLookHorizontal"), AndroidTouchInput.Look.x);
+			return CombineMoveAxis(Axis("ControllerLookHorizontal"), AndroidTouchInput.Look.x);
 		}
 		if (Matches(action, "Look Vertical"))
 		{
-			return CombineMoveAxis(Input.GetAxis("ControllerLookVertical"), -AndroidTouchInput.Look.y);
+			return CombineMoveAxis(Axis("ControllerLookVertical"), -AndroidTouchInput.Look.y);
 		}
 		return 0f;
 	}
 
 	public static bool GetButton(string action)
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		if (AndroidControllerBindings.IsListening && Matches(action, "UISubmit", "UICancel", "UIAbort", "UIShoulderLeft", "UIShoulderRight")) return false;
-		if (Matches(action, "UISubmit") && Input.GetKey(KeyCode.JoystickButton10)) return false;
+		if (Matches(action, "UISubmit") && KeyHeld(KeyCode.JoystickButton10)) return false;
 		var sampled = SampledAction(action); if (sampled != null) return sampled.held;
 #endif
-		return IsButtonPressed(action, Input.GetKey, Input.GetKey);
+		return IsButtonPressed(action, KeyHeld, KeyHeld);
 	}
 
 	public static bool GetButtonDown(string action)
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		if (AndroidControllerBindings.IsListening && Matches(action, "UISubmit", "UICancel", "UIAbort", "UIShoulderLeft", "UIShoulderRight")) return false;
-		if (Matches(action, "UISubmit") && Input.GetKeyDown(KeyCode.JoystickButton10)) return false;
+		if (Matches(action, "UISubmit") && KeyDown(KeyCode.JoystickButton10)) return false;
 		var sampled = SampledAction(action); if (sampled != null) return sampled.down;
 #endif
-		return IsButtonPressed(action, Input.GetKeyDown, Input.GetKeyDown);
+		return IsButtonPressed(action, KeyDown, KeyDown);
 	}
 
 	public static bool GetButtonUp(string action)
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		if (AndroidControllerBindings.IsListening && Matches(action, "UISubmit", "UICancel", "UIAbort", "UIShoulderLeft", "UIShoulderRight")) return false;
-		if (Matches(action, "UISubmit") && Input.GetKeyUp(KeyCode.JoystickButton10)) return false;
+		if (Matches(action, "UISubmit") && KeyUp(KeyCode.JoystickButton10)) return false;
 		var sampled = SampledAction(action); if (sampled != null) return sampled.up;
 #endif
-		return IsButtonPressed(action, Input.GetKeyUp, Input.GetKeyUp);
+		return IsButtonPressed(action, KeyUp, KeyUp);
 	}
 
 	private static bool IsButtonPressed(string action, Func<KeyCode, bool> keyQuery, Func<KeyCode, bool> joystickQuery)
@@ -258,7 +306,7 @@ public static class AndroidNativeInput
 	}
 }
 
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 [DefaultExecutionOrder(-32000)]
 internal sealed class AndroidNativeTriggerSampler : MonoBehaviour
 {
@@ -277,12 +325,18 @@ internal sealed class AndroidNativeTriggerSampler : MonoBehaviour
 		var events = EventSystem.current;
 		if (events == null) { lastEventSystem = null; return; }
 		var module = events.GetComponent<StandaloneInputModule>();
-		if (module == null) return;
+		if (module == null) module = events.gameObject.AddComponent<StandaloneInputModule>();
+		if (!module.enabled)
+		{
+			module.enabled = true;
+			events.UpdateModules();
+		}
 		if (events != lastEventSystem || module.inputOverride == null)
 		{
 			var input = events.GetComponent<AndroidUiInputOverride>();
 			if (input == null) input = events.gameObject.AddComponent<AndroidUiInputOverride>();
 			module.inputOverride = input;
+			events.UpdateModules();
 			lastEventSystem = events;
 		}
 	}
@@ -294,13 +348,25 @@ internal sealed class AndroidUiInputOverride : BaseInput
 {
 	public override bool GetButtonDown(string buttonName)
 	{
-		if (string.Equals(buttonName, "Submit", StringComparison.OrdinalIgnoreCase) && Input.GetKeyDown(KeyCode.JoystickButton10)) return false;
+		if (string.Equals(buttonName, "Submit", StringComparison.OrdinalIgnoreCase) && AndroidNativeInput.KeyDown(KeyCode.JoystickButton10)) return false;
+#if UNITY_IOS && !UNITY_EDITOR
+		if (string.Equals(buttonName, "Submit", StringComparison.OrdinalIgnoreCase)) return AndroidNativeInput.MenuButtonPressed(true, AndroidNativeInput.SwapMenuButtons, AndroidNativeInput.KeyDown);
+		if (string.Equals(buttonName, "Cancel", StringComparison.OrdinalIgnoreCase)) return AndroidNativeInput.MenuButtonPressed(false, AndroidNativeInput.SwapMenuButtons, AndroidNativeInput.KeyDown);
+#else
 		if (AndroidNativeInput.SwapMenuButtons)
 		{
 			if (string.Equals(buttonName, "Submit", StringComparison.OrdinalIgnoreCase)) return AndroidNativeInput.MenuButtonPressed(true, true, Input.GetKeyDown);
 			if (string.Equals(buttonName, "Cancel", StringComparison.OrdinalIgnoreCase)) return AndroidNativeInput.MenuButtonPressed(false, true, Input.GetKeyDown);
 		}
+#endif
 		return base.GetButtonDown(buttonName);
 	}
+
+#if UNITY_IOS && !UNITY_EDITOR
+	public override float GetAxisRaw(string axisName)
+	{
+		return IOSControllerBridge.GetAxisRaw(axisName);
+	}
+#endif
 }
 #endif

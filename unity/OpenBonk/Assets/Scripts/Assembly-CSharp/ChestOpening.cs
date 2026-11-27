@@ -259,7 +259,7 @@ public class ChestOpening : MonoBehaviour
 
 	public void OpenChest(ItemData itemData)
 	{
-		InitializeSkipState(Application.platform == RuntimePlatform.Android, Time.frameCount);
+		InitializeSkipState(Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer, Time.frameCount);
 		this.itemData = itemData;
 		chestAnimator.Play("Open");
 		StartCoroutine(AnimateOpening(itemData));

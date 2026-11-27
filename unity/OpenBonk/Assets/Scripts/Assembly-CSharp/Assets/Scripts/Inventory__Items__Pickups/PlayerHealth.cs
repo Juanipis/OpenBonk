@@ -472,6 +472,26 @@ namespace Assets.Scripts.Inventory__Items__Pickups
 			A_MaxValuesChanged?.Invoke(this);
 		}
 
+		public void RestoreLevel(int lvl)
+		{
+			if (lvl > 1) OnLevelUp(lvl);
+		}
+
+		public void RestoreSavedHealth(int savedHp, float savedShield, float savedOverheal)
+		{
+			UpdateMaxValues();
+			hp = Mathf.Clamp(savedHp, 1, Mathf.Max(1, maxHp));
+			shield = Mathf.Clamp(savedShield, 0f, Mathf.Max(0f, maxShield));
+			overheal = Mathf.Clamp(savedOverheal, 0f, Mathf.Max(0f, maxOverheal));
+			A_MaxValuesChanged?.Invoke(this);
+			A_OverhealUpdate?.Invoke(this);
+		}
+
+		public void GrantGraceCooldown(float seconds)
+		{
+			damageCooldown = Mathf.Max(damageCooldown, seconds);
+		}
+
 		public bool IsDead()
 		{
 			return hp <= 0;

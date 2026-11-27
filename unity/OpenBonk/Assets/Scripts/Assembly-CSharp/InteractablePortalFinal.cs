@@ -100,7 +100,7 @@ public class InteractablePortalFinal : BaseInteractable
 			var progress = SaveManager.Instance.progression.menuMeta.GetMapProgress(MapController.currentMap.eMap);
 			progress.SetKills(kills);
 			progress.OnRunFinished(MyPlayer.Instance.character, true, MapController.runConfig.mapTierIndex);
-			#if UNITY_ANDROID && !UNITY_EDITOR
+			#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 			SaveManager.Instance.SaveProgression();
 			SaveManager.Instance.SaveStats();
 			#endif

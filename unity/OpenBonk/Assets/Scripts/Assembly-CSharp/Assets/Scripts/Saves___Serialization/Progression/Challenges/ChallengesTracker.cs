@@ -135,6 +135,12 @@ namespace Assets.Scripts.Saves___Serialization.Progression.Challenges
 		{
 			if (!MapController.IsFirstStage() || pinv == null || ReferenceEquals(initializedInventory, pinv)) return;
 			initializedInventory = pinv;
+			if (IOSRunSaveManager.IsRestoringRun || IOSRunSaveManager.WasRestoredThisScene)
+			{
+				if (challengeModifiers != null)
+					foreach (ChallengeModifier modifier in challengeModifiers) modifier.OnStatsApplied();
+				return;
+			}
 			if (SaveManager.Instance != null && SaveManager.Instance.stats != null)
 			{
 				int completedChallenges = (int)MyStats.GetStat(EMyStat.challengesCompleted.ToString());

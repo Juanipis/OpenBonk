@@ -54,7 +54,7 @@ Shader "Toon/Lit Tri Planar Noise Blend" {
 			struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; float4 tangent : TANGENT; };
 			struct v2f { float4 pos : SV_POSITION; float3 worldPos : TEXCOORD0; float3 normal : TEXCOORD1; float3 tangent : TEXCOORD2; float3 bitangent : TEXCOORD3; float fog : TEXCOORD4; UNITY_SHADOW_COORDS(5) float3 vertexLight : TEXCOORD6; };
 			v2f vert(appdata v) {
-				v2f o; o.pos=UnityObjectToClipPos(v.vertex); o.worldPos=mul(unity_ObjectToWorld,v.vertex).xyz;
+				v2f o; UNITY_INITIALIZE_OUTPUT(v2f, o); o.pos=UnityObjectToClipPos(v.vertex); o.worldPos=mul(unity_ObjectToWorld,v.vertex).xyz;
 				o.normal=UnityObjectToWorldNormal(v.normal); o.tangent=UnityObjectToWorldDir(v.tangent.xyz);
 				o.bitangent=cross(o.normal,o.tangent)*(v.tangent.w*unity_WorldTransformParams.w);
 				UNITY_TRANSFER_SHADOW(o, float2(0,0));

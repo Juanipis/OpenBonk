@@ -62,9 +62,11 @@ namespace Assets.Scripts.Inventory__Items__Pickups
 
 		private static void OnItemAdded(EItem eItem)
 		{
+			if (numItemsPickedupThisRun == null || availableItems == null) return;
 			numItemsPickedupThisRun.TryGetValue(eItem, out int picked);
 			numItemsPickedupThisRun[eItem] = ++picked;
-			ItemData item = DataManager.Instance.GetItem(eItem);
+			ItemData item = DataManager.Instance != null ? DataManager.Instance.GetItem(eItem) : null;
+			if (item == null || MyPlayer.Instance == null || MyPlayer.Instance.inventory == null || MyPlayer.Instance.inventory.itemInventory == null) return;
 			int amount = MyPlayer.Instance.inventory.itemInventory.GetAmount(eItem);
 			if ((item.maxAmount > 0 && amount >= item.maxAmount) || (item.maxAmountPerRun > 0 && picked >= item.maxAmountPerRun))
 				availableItems[item.rarity].Remove(item);
@@ -72,9 +74,62 @@ namespace Assets.Scripts.Inventory__Items__Pickups
 
 		private static void OnItemRemoved(EItem eItem, bool whatever)
 		{
+			if (availableItems == null || DataManager.Instance == null || MyPlayer.Instance == null || MyPlayer.Instance.inventory == null || MyPlayer.Instance.inventory.itemInventory == null) return;
 			ItemData item = DataManager.Instance.GetItem(eItem);
-			if (item.maxAmount > 0 && MyPlayer.Instance.inventory.itemInventory.GetAmount(eItem) == item.maxAmount - 1 && !availableItems[item.rarity].Contains(item))
+			if (item != null && item.maxAmount > 0 && MyPlayer.Instance.inventory.itemInventory.GetAmount(eItem) == item.maxAmount - 1 && !availableItems[item.rarity].Contains(item))
 				AddItemToPool(item);
+		}
+
+		public static List<int> ExportBanishedItemIds()
+		{
+			var result = new List<int>();
+			if (banishedItems == null) return result;
+			foreach (var item in banishedItems)
+				if (item != null) result.Add((int)item.eItem);
+			return result;
+		}
+
+		public static Dictionary<int, int> ExportPickedUpCounts()
+		{
+			var result = new Dictionary<int, int>();
+			if (numItemsPickedupThisRun == null) return result;
+			foreach (var kv in numItemsPickedupThisRun)
+				if (kv.Value > 0) result[(int)kv.Key] = kv.Value;
+			return result;
+		}
+
+		public static void RestoreRunUnlockables(List<int> savedBanishedIds, Dictionary<int, int> savedPickedUpCounts)
+		{
+			if (availableItems == null || banishedItems == null || numItemsPickedupThisRun == null)
+				OnNewRunStarted();
+			if (DataManager.Instance == null) return;
+
+			if (savedBanishedIds != null)
+			{
+				foreach (int id in savedBanishedIds)
+				{
+					ItemData item = DataManager.Instance.GetItem((EItem)id);
+					if (item != null) BanishItem(item);
+				}
+			}
+
+			if (savedPickedUpCounts != null)
+			{
+				numItemsPickedupThisRun.Clear();
+				var invItems = MyPlayer.Instance?.inventory?.itemInventory;
+				foreach (var kv in savedPickedUpCounts)
+				{
+					EItem eItem = (EItem)kv.Key;
+					int picked = kv.Value;
+					if (picked <= 0) continue;
+					numItemsPickedupThisRun[eItem] = picked;
+					ItemData item = DataManager.Instance.GetItem(eItem);
+					if (item == null) continue;
+					int currentAmount = invItems != null ? invItems.GetAmount(eItem) : 0;
+					if ((item.maxAmount > 0 && currentAmount >= item.maxAmount) || (item.maxAmountPerRun > 0 && picked >= item.maxAmountPerRun))
+						availableItems[item.rarity].Remove(item);
+				}
+			}
 		}
 
 		private static void OnAchievementUnlocked(MyAchievement ach)

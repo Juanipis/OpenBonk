@@ -265,6 +265,11 @@ public class PlayerRenderer : MonoBehaviour
 			material.SetTexture("_EmissionMap", source.GetTexture("_EmissionMap"));
 			if (source.IsKeywordEnabled("_MK_EMISSION")) material.EnableKeyword("_MK_EMISSION"); else material.DisableKeyword("_MK_EMISSION");
 			if (source.IsKeywordEnabled("_MK_EMISSION_MAP")) material.EnableKeyword("_MK_EMISSION_MAP"); else material.DisableKeyword("_MK_EMISSION_MAP");
+			if (source.HasProperty("_Outline")) material.SetInt("_Outline", source.GetInt("_Outline"));
+			if (source.HasProperty("_OutlineSize")) material.SetFloat("_OutlineSize", source.GetFloat("_OutlineSize"));
+			if (source.HasProperty("_OutlineColor")) material.SetColor("_OutlineColor", source.GetColor("_OutlineColor"));
+			if (source.HasProperty("_OutlineNoise")) material.SetFloat("_OutlineNoise", source.GetFloat("_OutlineNoise"));
+			if (source.IsKeywordEnabled("_MK_OUTLINE_NOISE")) material.EnableKeyword("_MK_OUTLINE_NOISE"); else material.DisableKeyword("_MK_OUTLINE_NOISE");
 			// The runtime reuses preset materials between skins. Copy both the
 			// animation parameters and keywords, and clear them for other skins.
 			material.SetFloat("_VertexAnimationIntensity", source.GetFloat("_VertexAnimationIntensity"));
@@ -278,7 +283,7 @@ public class PlayerRenderer : MonoBehaviour
 			}
 			// The Android replacement shader supports the surface state on GLES
 			// even when Unity reports a graphics shader level below 45.
-			if (!fullShader && Application.platform != RuntimePlatform.Android) continue;
+			if (!fullShader && Application.platform != RuntimePlatform.Android && Application.platform != RuntimePlatform.IPhonePlayer) continue;
 			int face = source.GetInt("_RenderFace");
 			if (face == 0)
 			{
@@ -298,7 +303,7 @@ public class PlayerRenderer : MonoBehaviour
 				material.SetInt("_Outline", 1);
 				material.SetInt("_VertexAnimation", 0);
 			}
-			else if (face == 2 && Application.platform == RuntimePlatform.Android)
+			else if (face == 2 && (Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer))
 			{
 				// Restore the prior Android defaults when a reused leaf material
 				// is assigned to an ordinary, back-face-culled skin.
@@ -306,7 +311,7 @@ public class PlayerRenderer : MonoBehaviour
 				material.SetInt("_RenderFace", preset.GetInt("_RenderFace"));
 				material.SetInt("_AlphaClipping", preset.GetInt("_AlphaClipping"));
 				material.SetFloat("_AlphaCutoff", preset.GetFloat("_AlphaCutoff"));
-				material.SetInt("_Outline", preset.GetInt("_Outline"));
+				material.SetInt("_Outline", source.HasProperty("_Outline") ? source.GetInt("_Outline") : preset.GetInt("_Outline"));
 				material.SetInt("_VertexAnimation", 0);
 			}
 		}

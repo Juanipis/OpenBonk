@@ -87,6 +87,7 @@ public class HatSelection : MonoBehaviour
 
 	private void OnSelectCharacter(MyButtonCharacter characterButton)
 	{
+		if (characterButton == null || characterButton.characterData == null) return;
 		CheckInit(false);
 		character = characterButton.characterData.eCharacter;
 		selectedHatData = DataManager.Instance.GetHat(SaveManager.Instance.config.preferences.GetCharacterHat(character));

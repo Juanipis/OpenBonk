@@ -67,6 +67,23 @@ namespace Assets.Scripts.Saves___Serialization.Progression.Stats
 			return stats != null && stats.TryGetValue(stat, out float value) ? (int)value : 0;
 		}
 
+		public static Dictionary<string, float> ExportStats()
+		{
+			return stats != null ? new Dictionary<string, float>(stats) : new Dictionary<string, float>();
+		}
+
+		public static void RestoreStats(Dictionary<string, float> saved)
+		{
+			if (stats == null) Reset();
+			stats.Clear();
+			if (saved == null) return;
+			foreach (var kv in saved)
+			{
+				stats[kv.Key] = kv.Value;
+				A_StatChange?.Invoke(kv.Key, kv.Value);
+			}
+		}
+
 		public static void AddAchievement(MyAchievement achievement)
 		{
 			if (achievements == null) Reset();

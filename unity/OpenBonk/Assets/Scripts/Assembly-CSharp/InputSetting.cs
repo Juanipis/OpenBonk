@@ -29,7 +29,7 @@ public class InputSetting : BetterSetting
 
 	private void OnEnable()
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		if (!nativeListening) ShowValue();
 #endif
 	}
@@ -68,7 +68,7 @@ public class InputSetting : BetterSetting
 
 	protected override void ShowValue()
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		if (keyDisplays == null || keyDisplays.Length == 0 || keyDisplays[0] == null) return;
 		SetNativeLabel(keyDisplays[0], IsNativeControllerRow ? AndroidControllerBindings.DisplayForAction((string)_settingValue) : AndroidControlText.Fixed);
 #endif
@@ -76,7 +76,7 @@ public class InputSetting : BetterSetting
 
 	public void StartListening(int slot)
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		if (!IsNativeControllerRow || nativeListening || AndroidControllerBindings.IsListening) return;
 		StartCoroutine(ListenForNativeButton());
 #endif
@@ -94,19 +94,19 @@ public class InputSetting : BetterSetting
 		bool triggerReady = false;
 		while (generation == nativeListenGeneration && Time.unscaledTime < timeout)
 		{
-			float left = Input.GetAxisRaw("NativeAimTrigger"), right = Input.GetAxisRaw("NativeMapTrigger");
+			float left = AndroidNativeInput.AxisRaw("NativeAimTrigger"), right = AndroidNativeInput.AxisRaw("NativeMapTrigger");
 			if (left < .2f && right < .2f) triggerReady = true;
 			if (Time.unscaledTime >= ready)
 			{
-				if (Input.GetKeyDown(KeyCode.Escape)) break;
+				if (AndroidNativeInput.KeyDown(KeyCode.Escape)) break;
 				int button = -1;
-				for (int i = 0; i < 20; i++) if (Input.GetKeyDown((KeyCode)((int)KeyCode.JoystickButton0 + i))) { button = i; break; }
+				for (int i = 0; i < 20; i++) if (AndroidNativeInput.KeyDown((KeyCode)((int)KeyCode.JoystickButton0 + i))) { button = i; break; }
 				if (button < 0 && triggerReady) { if (left >= .65f) button = 6; else if (right >= .65f) button = 7; }
 				if (button >= 0)
 				{
 					AndroidControllerBindings.Set((string)_settingValue, button);
 					// Do not deliver the binding press to the currently selected UI button.
-					while (generation == nativeListenGeneration && (Input.GetKey((KeyCode)((int)KeyCode.JoystickButton0 + button)) || (button == 6 && Input.GetAxisRaw("NativeAimTrigger") > .4f) || (button == 7 && Input.GetAxisRaw("NativeMapTrigger") > .4f))) yield return null;
+					while (generation == nativeListenGeneration && (AndroidNativeInput.KeyHeld((KeyCode)((int)KeyCode.JoystickButton0 + button)) || (button == 6 && AndroidNativeInput.AxisRaw("NativeAimTrigger") > .4f) || (button == 7 && AndroidNativeInput.AxisRaw("NativeMapTrigger") > .4f))) yield return null;
 					break;
 				}
 			}

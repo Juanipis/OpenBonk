@@ -140,12 +140,15 @@ public class MainMenu : MonoBehaviour
 
 	private void Start()
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		AndroidPerformanceSettings.ConfigureMenuCamera(menuCamera != null ? menuCamera.camera : null);
+#if UNITY_ANDROID
 		MarkAndroidMenuReady();
+#endif
 #endif
 		if (SaveManager.Instance != null) SaveManager.Instance.SaveProfile();
 		RefreshButtons();
+		IOSRunSaveManager.TryOfferResumeInMainMenu(this);
 		if (mapSelectionUi != null)
 		{
 			mapSelectionUi.Init();
@@ -457,8 +460,8 @@ public class MainMenu : MonoBehaviour
 			return;
 		}
 
-#if UNITY_ANDROID && !UNITY_EDITOR
-		// Persist the confirmed character before Android can reclaim the process.
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+		// Persist the confirmed character before mobile can reclaim the process.
 		if (SaveManager.Instance != null) SaveManager.Instance.SaveConfig();
 #endif
 		tabMaps.SetActive(true);

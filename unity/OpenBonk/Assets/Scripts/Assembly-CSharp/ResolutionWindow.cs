@@ -20,7 +20,7 @@ public class ResolutionWindow : Window
 		int current = SaveManager.Instance != null && SaveManager.Instance.config != null && SaveManager.Instance.config.cfVideoSettings != null
 			? SaveManager.Instance.config.cfVideoSettings.resolution : -1;
 		var modes = ConfigSettingsUtility.GetMyResolutions();
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		current = ConfigSettingsUtility.GetCurrentResolutionIndex(modes, current, Screen.width, Screen.height);
 #endif
 		RefreshChoices(modes, current);

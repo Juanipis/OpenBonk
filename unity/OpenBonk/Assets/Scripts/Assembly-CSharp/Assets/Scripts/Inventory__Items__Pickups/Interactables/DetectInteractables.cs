@@ -29,7 +29,7 @@ namespace Assets.Scripts.Inventory__Items__Pickups.Interactables
 
 		private float animateOverTime = 0.3f;
 
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		private float nextAutoPotCheck;
 #endif
 
@@ -44,7 +44,7 @@ namespace Assets.Scripts.Inventory__Items__Pickups.Interactables
 
 		private void FixedUpdate()
 		{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 			if (OpenBonkWorldPolicy.AutoOpenPots && !MyTime.paused && GameManager.Instance != null &&
 				GameManager.Instance.IsPlaying() && Time.time >= nextAutoPotCheck && CanInteract())
 			{

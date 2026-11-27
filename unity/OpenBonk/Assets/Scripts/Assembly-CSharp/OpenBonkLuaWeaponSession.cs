@@ -13,13 +13,18 @@ using UnityEngine;
 // effect strikes a target and optionally chains using the normal combat path.
 internal sealed class OpenBonkLuaWeaponSession : IDisposable
 {
-#if UNITY_ANDROID && !UNITY_EDITOR
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+#if UNITY_IOS
+    private const string LuaLib = "__Internal";
+#else
+    private const string LuaLib = "megabonk_lua";
+#endif
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern IntPtr megabonk_lua_session_create(byte[] source, byte[] error, UIntPtr errorSize);
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int megabonk_lua_session_weapon_attack(IntPtr state, double level, byte[] enemy, int boss, int elite,
         double hp, double distance, out double value, byte[] error, UIntPtr errorSize);
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern void megabonk_lua_session_destroy(IntPtr state);
 #endif
     private readonly OpenBonkLuaWeaponData data;
@@ -34,7 +39,7 @@ internal sealed class OpenBonkLuaWeaponSession : IDisposable
                 float.IsNaN(data.chainRange) || float.IsInfinity(data.chainRange) || data.chainRange < 0f || data.chainRange > 100f ||
                 float.IsNaN(data.chainProcCoefficient) || float.IsInfinity(data.chainProcCoefficient) || data.chainProcCoefficient < 0f || data.chainProcCoefficient > 1f)
                 throw new ArgumentException("Invalid Lua weapon configuration");
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
             var error = new byte[256]; state = megabonk_lua_session_create(Encoding.UTF8.GetBytes(data.luaSource + "\0"), error, (UIntPtr)error.Length);
             if (state == IntPtr.Zero) throw new InvalidOperationException(Error(error));
 #else
@@ -51,7 +56,7 @@ internal sealed class OpenBonkLuaWeaponSession : IDisposable
             var player = MyPlayer.Instance;
             var enemy = EnemyTargeting.GetEnemy(player.transform.position, WeaponUtility.GetWeaponRange(weapon), 0, data.useVision, null);
             if (enemy == null) return;
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
             var error = new byte[256];
             string enemyName = enemy.enemyData != null ? enemy.enemyData.enemyName.ToString() : "Unknown";
             double distance = Vector3.Distance(player.transform.position, enemy.transform.position);
@@ -142,7 +147,7 @@ internal sealed class OpenBonkLuaWeaponSession : IDisposable
     }
     public void Dispose()
     {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
         if (state != IntPtr.Zero) megabonk_lua_session_destroy(state);
 #endif
         state = IntPtr.Zero; unavailable = true;

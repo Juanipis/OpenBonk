@@ -153,17 +153,21 @@ Shader "MK/Toon/Built-in/Standard/Physically Based + Outline" {
 			HLSLPROGRAM
 			#pragma vertex pbrVert
 			#pragma fragment pbrFrag
+			#pragma multi_compile_fog
 			#include "UnityCG.cginc"
 			#include "Lighting.cginc"
 			sampler2D _AlbedoMap;
 			float4 _AlbedoMap_ST, _AlbedoColor, _GoochDarkColor, _GoochBrightColor;
 			float _Metallic, _Smoothness, _LightThreshold, _DiffuseSmoothness, _SpecularSmoothness, _SpecularIntensity, _IndirectFade;
 			struct pbrInput { float4 vertex : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; };
-			struct pbrOutput { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; float3 normal : TEXCOORD2; float3 ambientL2 : TEXCOORD3; };
+			struct pbrOutput { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 world : TEXCOORD1; float3 normal : TEXCOORD2; float3 ambientL2 : TEXCOORD3; UNITY_FOG_COORDS(4) };
 			pbrOutput pbrVert(pbrInput v) {
-				pbrOutput o; o.pos=UnityObjectToClipPos(v.vertex);o.uv=TRANSFORM_TEX(v.uv,_AlbedoMap);
+				pbrOutput o; UNITY_INITIALIZE_OUTPUT(pbrOutput, o);
+				o.pos=UnityObjectToClipPos(v.vertex);o.uv=TRANSFORM_TEX(v.uv,_AlbedoMap);
 				o.world=mul(unity_ObjectToWorld,v.vertex).xyz; o.normal=UnityObjectToWorldNormal(v.normal);
-				o.ambientL2=SHEvalLinearL2(float4(o.normal,1)); return o;
+				o.ambientL2=SHEvalLinearL2(float4(o.normal,1));
+				UNITY_TRANSFER_FOG(o, o.pos);
+				return o;
 			}
 			float3 safeNormalize(float3 v) { return v*rsqrt(max(dot(v,v),.000061)); }
 			float4 pbrFrag(pbrOutput i) : SV_Target {
@@ -193,7 +197,9 @@ Shader "MK/Toon/Built-in/Standard/Physically Based + Outline" {
 				float luminance=dot(direct,float3(.2126,.7152,.0722));
 				float reflectivity=1.0-oneMinusReflectivity;
 				float fade=reflectivity*(reflectivity-_IndirectFade)+_IndirectFade;
-				return float4(indirect*lerp(luminance,1.0,fade)+direct,1.0);
+				float4 result = float4(indirect*lerp(luminance,1.0,fade)+direct,1.0);
+				UNITY_APPLY_FOG(i.fogCoord, result);
+				return result;
 			}
 			ENDHLSL
 		}
@@ -211,16 +217,17 @@ Shader "MK/Toon/Built-in/Standard/Physically Based + Outline" {
 			#pragma vertex outlineVert
 			#pragma fragment outlineFrag
 			#pragma multi_compile __ _MK_OUTLINE_NOISE
+			#pragma multi_compile_fog
 			#include "UnityCG.cginc"
 			float _OutlineSize, _OutlineNoise;
 			float4 _OutlineColor;
 			struct outlineInput { float4 vertex : POSITION; float3 normal : NORMAL; };
-			struct outlineOutput { float4 pos : SV_POSITION; };
+			struct outlineOutput { float4 pos : SV_POSITION; UNITY_FOG_COORDS(0) };
 			outlineOutput outlineVert(outlineInput v) {
-				outlineOutput o;
+				outlineOutput o; UNITY_INITIALIZE_OUTPUT(outlineOutput, o);
 				float size = _OutlineSize;
 				#if defined(_MK_OUTLINE_NOISE)
-					precise float3 pos = v.vertex.xyz * rsqrt(dot(v.vertex.xyz, v.vertex.xyz));
+					precise float3 pos = v.vertex.xyz * rsqrt(max(dot(v.vertex.xyz, v.vertex.xyz), 1e-8));
 					precise float noise = dot(pos,float3(26246.8613,88296.1172,8913.5625));
 					noise = sin(noise);
 					noise = frac(noise * 987654.562);
@@ -230,9 +237,14 @@ Shader "MK/Toon/Built-in/Standard/Physically Based + Outline" {
 				float3 normal = v.normal * rsqrt(max(dot(v.normal,v.normal),0.000061));
 				v.vertex.xyz += normal * size * .0005;
 				o.pos = UnityObjectToClipPos(v.vertex);
+				UNITY_TRANSFER_FOG(o, o.pos);
 				return o;
 			}
-			float4 outlineFrag(outlineOutput i) : SV_Target { return float4(_OutlineColor.rgb,1.0); }
+			float4 outlineFrag(outlineOutput i) : SV_Target {
+				float4 col = float4(_OutlineColor.rgb,1.0);
+				UNITY_APPLY_FOG(i.fogCoord, col);
+				return col;
+			}
 			ENDHLSL
 		}
 	}

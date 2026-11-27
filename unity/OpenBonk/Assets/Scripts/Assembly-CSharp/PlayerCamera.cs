@@ -61,7 +61,7 @@ public class PlayerCamera : MonoBehaviour
 
 	private void Awake()
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		if (SaveManager.Instance != null && SaveManager.Instance.config != null) TryInit();
 #else
 		TryInit();
@@ -81,9 +81,12 @@ public class PlayerCamera : MonoBehaviour
 		float fov = (int)SaveManager.Instance.config.cfVideoSettings.fov;
 		camera.fieldOfView = fov;
 		deathCamera.fieldOfView = fov;
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		// Water and lava use the scene depth for their shore and intersection colors.
 		camera.depthTextureMode |= DepthTextureMode.Depth;
+#if UNITY_IOS
+		camera.allowDynamicResolution = true;
+#endif
 #endif
 		UpdateZoom();
 	}
@@ -217,7 +220,7 @@ public class PlayerCamera : MonoBehaviour
 	private static float LimitCameraDistance(Ray ray, float radius, float distance, int mask, float targetDistance, Vector3 cameraOffset)
 	{
 		targetDistance = LimitDistanceForObstacles(ray, radius, distance, mask, targetDistance);
-#if UNITY_ANDROID
+#if (UNITY_ANDROID || UNITY_IOS)
 		// The final camera position includes these offsets, so a cast from the
 		// head alone can miss an obstacle intersecting the actual camera path.
 		Ray offsetRay = new Ray(ray.origin + cameraOffset, ray.direction);
@@ -226,12 +229,16 @@ public class PlayerCamera : MonoBehaviour
 		return targetDistance;
 	}
 
+	private static readonly RaycastHit[] cameraCastHits = new RaycastHit[64];
+
 	private static float LimitDistanceForObstacles(Ray ray, float radius, float distance, int mask, float targetDistance)
 	{
-		foreach (RaycastHit hit in Physics.SphereCastAll(ray, radius, distance, mask))
+		int count = Physics.SphereCastNonAlloc(ray, radius, cameraCastHits, distance, mask);
+		for (int i = 0; i < count; i++)
 		{
+			RaycastHit hit = cameraCastHits[i];
 			Collider collider = hit.collider;
-			if (collider.CompareTag("CameraFade") || collider.CompareTag("CameraIgnore") ||
+			if (collider == null || collider.CompareTag("CameraFade") || collider.CompareTag("CameraIgnore") ||
 				collider.CompareTag("Ignore") || collider.isTrigger || collider.CompareTag("Interactable")) continue;
 			if (hit.distance < targetDistance) targetDistance = hit.distance;
 		}
@@ -241,8 +248,12 @@ public class PlayerCamera : MonoBehaviour
 	private void CheckFadeObjects(Ray ray, float distance, float radius)
 	{
 		ray.origin += ray.direction * (radius + 0.25f);
-		foreach (RaycastHit hit in Physics.SphereCastAll(ray, radius, distance + radius, GameManager.Instance.whatIsCameraCollision))
-			if (hit.collider.CompareTag("CameraFade")) A_CameraFadeObjectEnter?.Invoke(hit.collider.gameObject);
+		int count = Physics.SphereCastNonAlloc(ray, radius, cameraCastHits, distance + radius, GameManager.Instance.whatIsCameraCollision);
+		for (int i = 0; i < count; i++)
+		{
+			Collider collider = cameraCastHits[i].collider;
+			if (collider != null && collider.CompareTag("CameraFade")) A_CameraFadeObjectEnter?.Invoke(collider.gameObject);
+		}
 	}
 
 	public void DeathCamera()

@@ -21,8 +21,14 @@ public class PauseUi : MonoBehaviour
 	public UpgradeInventoryUI inventory;
 
 	private bool wasGamePaused;
+	private bool grantResumeGrace;
 	private int closedAtFrame = -1;
 	public bool ClosedThisFrame => closedAtFrame == Time.frameCount;
+
+	public void MarkResumeGraceNeeded()
+	{
+		grantResumeGrace = true;
+	}
 
 	private void Awake()
 	{
@@ -41,6 +47,7 @@ public class PauseUi : MonoBehaviour
 	public void Pause()
 	{
 		if (!CanPause() || gameObject.activeInHierarchy) return;
+		IOSRunSaveManager.TrySaveCurrentRun("Pause");
 		gameObject.SetActive(true);
 		inventory.Refresh();
 		UiUtility.RebuildUi(inventory.transform.parent);
@@ -59,10 +66,21 @@ public class PauseUi : MonoBehaviour
 
 	public void Exit()
 	{
+#if UNITY_IOS && !UNITY_EDITOR
+		AlwaysUi.Instance.dynamicWindows.NewWindowPrompt(
+			"Guardar y salir",
+			"Tu partida en curso se guardará para que puedas retomarla después.\n\n¿Volver al menú principal?",
+			() =>
+			{
+				IOSRunSaveManager.TrySaveCurrentRun("PauseExit");
+				TransitionUI.Instance.LoadMenu();
+			});
+#else
 		AlwaysUi.Instance.dynamicWindows.NewWindowPrompt(
 			Localized("Main Menu", "MENU_BUTTON_EXIT_GAME", "Exit"),
 			Localized("DynamicWindows", "EXIT_RUN", "Are you sure you want to end your run and go to the menu?"),
 			() => TransitionUI.Instance.LoadMenu());
+#endif
 	}
 
 	public void GoToMain()
@@ -107,7 +125,13 @@ public class PauseUi : MonoBehaviour
 #if UNITY_ANDROID && !UNITY_EDITOR
 		if (AndroidGameplayInputProbe.Active) Debug.Log($"Gameplay input probe pause disable: frame={Time.frameCount}, start={Input.GetKeyDown(KeyCode.JoystickButton10)}, escape={Input.GetKeyDown(KeyCode.Escape)}, cancel={MyInputManager.GetButtonDown(MyInputManager.UICancel)}");
 #endif
-		if (!wasGamePaused) MyTime.Unpause();
+		bool shouldGrantGrace = grantResumeGrace;
+		grantResumeGrace = false;
+		if (!wasGamePaused)
+		{
+			MyTime.Unpause();
+			if (shouldGrantGrace) IOSRunSaveManager.TriggerResumeGrace();
+		}
 	}
 
 	private void OnEnable()

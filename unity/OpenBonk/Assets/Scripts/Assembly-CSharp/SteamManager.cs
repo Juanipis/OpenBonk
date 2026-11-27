@@ -28,7 +28,7 @@ public class SteamManager : MonoBehaviour
 		// The game's Steamworks.NET loader calls into Steam's native library here.
 		// Android builds do not include Steam, so keep the feature unavailable and
 		// let the game continue with its local-save/offline paths.
-		if (Application.platform == RuntimePlatform.Android)
+		if (Application.platform == RuntimePlatform.Android || Application.platform == RuntimePlatform.IPhonePlayer)
 		{
 			initialized = false;
 			steamId = 0UL;

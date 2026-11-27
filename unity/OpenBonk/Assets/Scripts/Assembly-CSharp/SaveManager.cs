@@ -77,7 +77,7 @@ public class SaveManager : MonoBehaviour
 		if (Instance == this) FlushSaves();
 	}
 
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 	private void OnApplicationPause(bool paused)
 	{
 		if (paused && Instance == this) FlushSaves();
@@ -306,8 +306,8 @@ public class SaveManager : MonoBehaviour
 			if (File.Exists(configReadPath))
 				config = JsonConvert.DeserializeObject<ConfigSaveFile>(File.ReadAllText(configReadPath)) ?? throw new InvalidDataException("Config file is empty or null");
 			else { config = new ConfigSaveFile(); SaveConfig(); }
-#if UNITY_ANDROID && !UNITY_EDITOR
-			// Early Android builds wrote zero-filled settings before the original
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+			// Early mobile builds wrote zero-filled settings before the original
 			// constructors were recovered. A zero FOV leaves the camera blind.
 			// Recognize the other zero-filled defaults before repairing the HUD.
 			if (config?.cfGameSettings != null && config.cfGameSettings.show_hud == 0 &&
@@ -358,6 +358,7 @@ public class SaveManager : MonoBehaviour
 		{
 			failPath = progressionReadPath;
 			failReason = "Failed to load progression file: " + e.Message;
+			Debug.LogError("SaveManager progression load exception: " + e);
 			return false;
 		}
 		try { config.Init(); }

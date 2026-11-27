@@ -22,7 +22,7 @@ internal static class OpenBonkMapLuaHooks
 
     internal static float StageSpawnMultiplier(MapData map, int stage)
     {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
         if (!(map is OpenBonkExternalMapData external) || !external.luaStageSpawnMultiplier) return 1f;
         EnsureSession(external);
         return session != null && session.Invoke("stage_spawn_multiplier", stage, out float value) ? value : 1f;
@@ -33,7 +33,7 @@ internal static class OpenBonkMapLuaHooks
 
     internal static float StageEnemyHealthMultiplier(MapData map, int stage)
     {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
         if (!(map is OpenBonkExternalMapData external) || !external.luaStageEnemyHealthMultiplier) return 1f;
         EnsureSession(external);
         if (session == null || !session.IsAvailable) return 1f;
@@ -49,7 +49,7 @@ internal static class OpenBonkMapLuaHooks
     }
     internal static float StageEnemySpeedMultiplier(MapData map, int stage)
     {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
         if (!(map is OpenBonkExternalMapData external) || !external.luaStageEnemySpeedMultiplier) return 1f;
         EnsureSession(external);
         if (session == null || !session.IsAvailable) return 1f;
@@ -65,7 +65,7 @@ internal static class OpenBonkMapLuaHooks
     }
     internal static float StageEnemyDamageMultiplier(MapData map, int stage)
     {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
         if (!(map is OpenBonkExternalMapData external) || !external.luaStageEnemyDamageMultiplier) return 1f;
         EnsureSession(external);
         if (session == null || !session.IsAvailable) return 1f;
@@ -82,7 +82,7 @@ internal static class OpenBonkMapLuaHooks
     // Cached by type and stage, not by individual enemy; kind: 0 health, 1 speed, 2 damage.
     internal static float EnemyMultiplier(MapData map, int stage, EEnemy enemy, int kind)
     {
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
         if (!(map is OpenBonkExternalMapData external)) return 1f;
         float stageValue = kind == 0 ? StageEnemyHealthMultiplier(map, stage) : kind == 1 ? StageEnemySpeedMultiplier(map, stage) : StageEnemyDamageMultiplier(map, stage);
         bool declared = kind == 0 ? external.luaEnemyHealthMultiplier : kind == 1 ? external.luaEnemySpeedMultiplier : external.luaEnemyDamageMultiplier;
@@ -102,7 +102,7 @@ internal static class OpenBonkMapLuaHooks
         return 1f;
 #endif
     }
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
     private static void EnsureSession(OpenBonkExternalMapData map)
     {
         if (activeMap == map) return;

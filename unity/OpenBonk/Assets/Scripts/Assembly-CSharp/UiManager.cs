@@ -73,8 +73,8 @@ public class UiManager : MonoBehaviour
 			Debug.Log($"Gameplay input probe UI handler: console={(DebugConsole.Instance != null && DebugConsole.Instance.IsActive())}, abort={MyInputManager.GetButtonDown(MyInputManager.UIAbort)}, before={pause.gameObject.activeInHierarchy}, main={pause.main.activeInHierarchy}");
 #endif
 		if (DebugConsole.Instance != null && DebugConsole.Instance.IsActive()) return;
-#if UNITY_ANDROID && !UNITY_EDITOR
-		// Android may deliver Start as both joystick button 10 and Return.
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+		// Mobile may deliver Start as both joystick button 10 and Return.
 		// The UI module can submit Resume before this Update sees UIAbort.
 		if (pause.ClosedThisFrame && MyInputManager.GetButtonDown(MyInputManager.UIAbort)) return;
 #endif

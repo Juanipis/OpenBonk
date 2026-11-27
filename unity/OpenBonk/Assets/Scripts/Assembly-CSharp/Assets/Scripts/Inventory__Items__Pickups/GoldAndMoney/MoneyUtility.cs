@@ -186,5 +186,16 @@ namespace Assets.Scripts.Inventory__Items__Pickups.GoldAndMoney
 			chestsPurchased++;
 			A_ChestPriceIncreased?.Invoke();
 		}
+
+		public static int GetChestsPurchased()
+		{
+			return chestsPurchased;
+		}
+
+		public static void RestoreChestsPurchased(int count)
+		{
+			chestsPurchased = Mathf.Max(0, count);
+			A_ChestPriceIncreased?.Invoke();
+		}
 	}
 }

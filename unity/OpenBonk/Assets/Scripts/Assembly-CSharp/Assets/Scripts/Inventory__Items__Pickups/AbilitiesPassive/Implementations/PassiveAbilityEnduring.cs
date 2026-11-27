@@ -40,6 +40,11 @@ namespace Assets.Scripts.Inventory__Items__Pickups.AbilitiesPassive.Implementati
 				modification = Mathf.Min(maxDamageFromFrozenEnemies, 1f + lastNumFrozenEnemies * damageMultiplierPerFrozenEnemy) });
 		}
 
+		public override void OnRestoreLevel(int level)
+		{
+			if (level > 0) OnLevelup(level);
+		}
+
 		private void OnLevelup(int level)
 		{
 			SetStat(new StatModifier { stat = EStat.SizeMultiplier, modifyType = EStatModifyType.Flat,

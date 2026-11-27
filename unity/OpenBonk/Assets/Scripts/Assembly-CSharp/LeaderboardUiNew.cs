@@ -34,7 +34,7 @@ public class LeaderboardUiNew : MonoBehaviour
 
 	private void Awake()
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocaleChanged += OnLocaleChanged;
 		RefreshFromServer();
 #endif
@@ -42,7 +42,7 @@ public class LeaderboardUiNew : MonoBehaviour
 
 	private void OnDestroy()
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocaleChanged -= OnLocaleChanged;
 #endif
 	}

@@ -110,28 +110,29 @@ namespace Assets.Scripts.Game.Spawning
 				Vector3 candidate = predicted + direction * Random.Range(minDistance, maxSpawnDistance) + Vector3.up * 999f;
 				candidate.x = Mathf.Clamp(candidate.x, minX, maxX);
 				candidate.z = Mathf.Clamp(candidate.z, minZ, maxZ);
-				RaycastHit[] hits = MyRaycastAll(candidate, Vector3.down, GameManager.Instance.whatIsGroundAndObjects, 9999f, 10);
-				RaycastHit hit = FindHitClosestToPlayerY(hits, out bool found, false);
+				int hitCount = MyRaycastAllNonAlloc(candidate, Vector3.down, GameManager.Instance.whatIsGroundAndObjects, 9999f, 10);
+				RaycastHit hit = FindHitClosestToPlayerY(myRaycastAllArrayBuffer, hitCount, out bool found, false);
 				if (found) return hit.point;
 			}
 			return INVALID_POS;
 		}
 
-		private static RaycastHit[] MyRaycastAll(Vector3 origin, Vector3 dir, int layerMask, float maxDistance = 9999f, int maxHits = 10)
+		private static int cachedObjectLayer = -1;
+
+		private static int MyRaycastAllNonAlloc(Vector3 origin, Vector3 dir, int layerMask, float maxDistance = 9999f, int maxHits = 10)
 		{
-			if (myRaycastAllBuffer == null) myRaycastAllBuffer = new List<RaycastHit>();
-			myRaycastAllBuffer.Clear();
+			if (myRaycastAllArrayBuffer == null || myRaycastAllArrayBuffer.Length < maxHits)
+				myRaycastAllArrayBuffer = new RaycastHit[Mathf.Max(16, maxHits)];
+			int count = 0;
 			float traveled = 0f;
-			while (Physics.Raycast(origin, dir, out RaycastHit hit, maxDistance - traveled, layerMask))
+			while (count < maxHits && Physics.Raycast(origin, dir, out RaycastHit hit, maxDistance - traveled, layerMask))
 			{
-				myRaycastAllBuffer.Add(hit);
-				if (myRaycastAllBuffer.Count >= maxHits) break;
+				myRaycastAllArrayBuffer[count++] = hit;
 				origin = hit.point + dir * 0.01f;
 				traveled += hit.distance;
 				if (traveled >= maxDistance) break;
 			}
-			myRaycastAllArrayBuffer = myRaycastAllBuffer.ToArray();
-			return myRaycastAllArrayBuffer;
+			return count;
 		}
 
 		public static Vector3 GetEnemySpawnPositionAroundPoint(Vector3 pos, float minRadius, float maxRadius, int attempts = 50, bool onlyGround = false, float fromHeight = 999f)
@@ -249,28 +250,37 @@ namespace Assets.Scripts.Game.Spawning
 
 		public static RaycastHit FindHitClosestToPlayerY(RaycastHit[] hits, out bool foundPosition, bool canChooseObject = true)
 		{
+			return FindHitClosestToPlayerY(hits, hits != null ? hits.Length : 0, out foundPosition, canChooseObject);
+		}
+
+		public static RaycastHit FindHitClosestToPlayerY(RaycastHit[] hits, int count, out bool foundPosition, bool canChooseObject = true)
+		{
 			foundPosition = false;
+			if (hits == null || count <= 0) return default;
 			if (MapController.currentMap.mapType == EMapType.ProceduralMesh || MapController.IsFinalBossStage())
 			{
 				RaycastHit best = default;
 				float highest = float.NegativeInfinity;
-				foreach (RaycastHit hit in hits)
+				for (int i = 0; i < count; i++)
 				{
-					if (hit.collider.CompareTag("Ignore") || hit.collider.CompareTag("CameraIgnore")) continue;
+					RaycastHit hit = hits[i];
+					if (hit.collider == null || hit.collider.CompareTag("Ignore") || hit.collider.CompareTag("CameraIgnore")) continue;
 					if (hit.point.y > highest) { highest = hit.point.y; best = hit; }
 					foundPosition = true;
 				}
 				return best;
 			}
+			if (cachedObjectLayer < 0) cachedObjectLayer = LayerMask.NameToLayer("Object");
 			float playerY = MyPlayer.Instance.transform.position.y;
 			float closest = float.PositiveInfinity;
 			// The tiled-map path retains the first hit as its fallback even if
 			// every hit is filtered out; callers must still inspect foundPosition.
-			RaycastHit selected = hits.Length > 0 ? hits[0] : default;
-			foreach (RaycastHit hit in hits)
+			RaycastHit selected = hits[0];
+			for (int i = 0; i < count; i++)
 			{
-				if (hit.collider.CompareTag("Ignore") || hit.collider.CompareTag("CameraIgnore")) continue;
-				if (hit.collider.gameObject.layer == LayerMask.NameToLayer("Object"))
+				RaycastHit hit = hits[i];
+				if (hit.collider == null || hit.collider.CompareTag("Ignore") || hit.collider.CompareTag("CameraIgnore")) continue;
+				if (hit.collider.gameObject.layer == cachedObjectLayer)
 				{
 					foundPosition = canChooseObject;
 					return canChooseObject ? hit : default;

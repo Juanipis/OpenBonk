@@ -30,7 +30,11 @@ public class DamageNumbers : MonoBehaviour
 
 	private static string[] suffixes = { "", "K", "M", "B", "T", "Q", "Qi", "Sx", "Sp", "Oc", "No", "Dc", "Ud" };
 
+	private static readonly string[] cachedIntStrings = new string[10000];
+
 	private float desiredScale = 4f;
+
+	private float lifeRemaining;
 
 	private void StartFadeOut()
 	{
@@ -55,22 +59,40 @@ public class DamageNumbers : MonoBehaviour
 		moveDir = Vector3.up + (randomDir + transform.forward) * moveMultiplier;
 		damageText.color = color;
 		damageText.text = text;
-		Invoke(nameof(StartFadeOut), startFadeoutTime);
-		Invoke(nameof(DestroySelf), startFadeoutTime + fadeTime);
+		lifeRemaining = startFadeoutTime + fadeTime;
 		started = true;
 	}
 
 	private void Update()
 	{
 		if (!started) return;
-		transform.position += moveDir * Time.deltaTime * speed;
-		speed = Mathf.Lerp(speed, .02f, Time.deltaTime * 6f);
-		transform.localScale = Vector3.Lerp(transform.localScale, defaultScale * desiredScale, Time.deltaTime * 10f);
-		desiredScale = Mathf.Lerp(desiredScale, 1f, Time.deltaTime * 4f);
+		float dt = Time.deltaTime;
+		lifeRemaining -= dt;
+		if (lifeRemaining <= 0f)
+		{
+			started = false;
+			DestroySelf();
+			return;
+		}
+		transform.position += moveDir * dt * speed;
+		speed = Mathf.Lerp(speed, .02f, dt * 6f);
+		transform.localScale = Vector3.Lerp(transform.localScale, defaultScale * desiredScale, dt * 10f);
+		desiredScale = Mathf.Lerp(desiredScale, 1f, dt * 4f);
 	}
 
 	public static string FormatDamageNumber(float number, string decimalFormat = "0.0")
 	{
+		if (number >= 0f && number < 10000f)
+		{
+			int rounded = Mathf.RoundToInt(number);
+			if (rounded >= 0 && rounded < cachedIntStrings.Length)
+			{
+				string cached = cachedIntStrings[rounded];
+				if (cached == null) cachedIntStrings[rounded] = cached = rounded.ToString("N0");
+				return cached;
+			}
+			return number.ToString("N0");
+		}
 		if (number < 10000f) return number.ToString("N0");
 		int index = 0;
 		while (number >= 1000f && index < suffixes.Length - 1) { number /= 1000f; index++; }

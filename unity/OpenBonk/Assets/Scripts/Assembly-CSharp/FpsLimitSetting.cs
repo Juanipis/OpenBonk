@@ -35,7 +35,7 @@ public class FpsLimitSetting : MonoBehaviour
 	{
 		if (SaveManager.Instance == null || SaveManager.Instance.config == null ||
 		    SaveManager.Instance.config.cfVideoSettings == null || betterSetting == null) return;
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		// Android uses targetFrameRate regardless of vSyncCount.
 		betterSetting.Enable();
 #else

@@ -40,6 +40,11 @@ namespace Assets.Scripts.Inventory__Items__Pickups.AbilitiesPassive.Implementati
 			}
 		}
 
+		public override void OnRestoreLevel(int level)
+		{
+			currentLevel = Mathf.Max(0, level);
+		}
+
 		public override void Cleanup()
 		{
 			PlayerXp.A_LevelUp -= OnLevelup;

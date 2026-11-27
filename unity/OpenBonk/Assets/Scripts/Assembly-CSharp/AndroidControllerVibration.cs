@@ -57,5 +57,9 @@ internal static class AndroidControllerVibration
 	}
 
 	internal static void Stop() { ForEachVibrator(v => v.Call("cancel")); }
+#elif UNITY_IOS && !UNITY_EDITOR
+	internal static bool Available() => IOSControllerBridge.HasHaptics();
+	internal static void Shake(float intensity, float duration) => IOSControllerBridge.Shake(intensity, duration);
+	internal static void Stop() => IOSControllerBridge.StopShake();
 #endif
 }

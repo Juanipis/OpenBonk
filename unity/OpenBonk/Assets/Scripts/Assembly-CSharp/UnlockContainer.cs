@@ -83,6 +83,7 @@ public class UnlockContainer : MonoBehaviour, ISelectHandler, IEventSystemHandle
 		if (t_price != null) t_price.text = unlockable == null ? string.Empty : $"<sprite name=silver> {unlockable.GetPrice()}";
 		if (alert != null) alert.SetActive(unlockable != null && SaveManager.Instance?.progression?.newUnlockables != null && SaveManager.Instance.progression.newUnlockables.Contains(unlockable.GetInternalName()));
 		SetUnlocked(isUnlocked);
+		if (fullGameOnly && icon != null) icon.color = Color.white;
 		bool canToggle = isPurchased && MyAchievements.CanToggleActivation(unlockable);
 		if (activationToggle != null) activationToggle.SetActive(canToggle);
 		bool active = canToggle && MyAchievements.IsActivated(unlockable);
@@ -105,12 +106,14 @@ public class UnlockContainer : MonoBehaviour, ISelectHandler, IEventSystemHandle
 
 	public void SetAchievement(MyAchievement ach)
 	{
+		fullGameOnly = false;
 		isUnlocked = ach != null && MyAchievements.IsUnlocked(ach);
 		SetUnlocked(isUnlocked);
 		if (icon != null)
 		{
 			icon.enabled = true;
 			icon.texture = ach != null ? ach.GetIcon() : t_unknown;
+			if (ach == null) icon.color = Color.white;
 		}
 	}
 

@@ -80,6 +80,23 @@ namespace Assets.Scripts.Inventory__Items__Pickups.Weapons
 			foreach (StatModifier modifier in upgradeOffer) UpdateStat(modifier.stat);
 		}
 
+		public List<List<StatModifier>> ExportUpgrades()
+		{
+			return upgrades;
+		}
+
+		public void RestoreFromSave(int savedLevel, bool savedEnabled, List<List<StatModifier>> savedUpgrades)
+		{
+			level = Mathf.Max(1, savedLevel);
+			enabled = savedEnabled;
+			upgrades = savedUpgrades ?? new List<List<StatModifier>>();
+			foreach (EStat stat in weaponData.baseStats.Keys) UpdateStat(stat);
+			foreach (var offer in upgrades)
+				if (offer != null)
+					foreach (var mod in offer)
+						if (mod != null) UpdateStat(mod.stat);
+		}
+
 		private void UpdateStat(EStat stat)
 		{
 			float flat = 0f, addition = 0f, multiplication = 1f;

@@ -14,6 +14,8 @@ namespace Assets.Scripts.Game.Combat.EnemySpecialAttacks
 
 		private HashSet<EnemySpecialAttack> attacks;
 
+		private List<EnemySpecialAttack> sortedAttacks;
+
 		private Dictionary<EnemySpecialAttack, float> cooldowns;
 
 		private float updateRate;
@@ -34,9 +36,15 @@ namespace Assets.Scripts.Game.Combat.EnemySpecialAttacks
 			updateRate = 1f;
 			nextCheckTime = MyTime.time + 3f + (float)global::Utility.MyRandom.random.NextDouble() * updateRate + (float)global::Utility.MyRandom.random.NextDouble() * 5f;
 			attacks = new HashSet<EnemySpecialAttack>();
+			sortedAttacks = new List<EnemySpecialAttack>(enemy.enemyData.specialAttacks.Length);
 			cooldowns = new Dictionary<EnemySpecialAttack, float>();
 			foreach (EnemySpecialAttack attack in enemy.enemyData.specialAttacks)
-				if (attacks.Add(attack)) cooldowns.Add(attack, MyTime.time + attack.initialCooldown);
+				if (attacks.Add(attack))
+				{
+					sortedAttacks.Add(attack);
+					cooldowns.Add(attack, MyTime.time + attack.initialCooldown);
+				}
+			sortedAttacks.Sort((a, b) => a.priority.CompareTo(b.priority));
 		}
 
 		public void Tick()
@@ -49,8 +57,9 @@ namespace Assets.Scripts.Game.Combat.EnemySpecialAttacks
 			}
 			if (enemy.IsTeleporting() || nextCheckTime > MyTime.time || enemy.state != EEnemyState.Default) return;
 			nextCheckTime = MyTime.time + updateRate;
-			foreach (EnemySpecialAttack attack in attacks.OrderBy(a => a.priority).ThenBy(_ => global::Utility.MyRandom.random.Next()))
+			for (int i = 0; i < sortedAttacks.Count; i++)
 			{
+				EnemySpecialAttack attack = sortedAttacks[i];
 				if ((Application.isEditor && !attack.isEnabled) || attack.attackPrefab == null) continue;
 				if (attack.attackPrefab.GetComponent<EnemySpecialAttackPrefab>() == null) continue;
 				if (cooldowns[attack] > MyTime.time || enemy.enemyMovement.distanceToTarget > attack.triggerDistance) continue;

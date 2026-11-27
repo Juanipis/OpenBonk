@@ -20,7 +20,7 @@ public class ConfigWarning : MonoBehaviour
     {
         if (Instance != null && Instance != this) { Destroy(gameObject); return; }
         Instance = this;
-#if UNITY_ANDROID
+#if (UNITY_ANDROID || UNITY_IOS)
         // The exported close button points at a generic Window.Close. Loading
         // failed, so closing it must first offer the explicit no-save route.
         foreach (var button in GetComponentsInChildren<Button>(true))

@@ -1,4 +1,4 @@
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 using System;
 using System.IO;
 using Assets.Scripts.Actors.Player;
@@ -10,7 +10,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.Localization.Settings;
 using UnityEngine.UI;
 
-// Optional Android-only overlay. It uses the same gameplay actions as the
+// Optional mobile touch overlay. It uses the same gameplay actions as the
 // controller and disappears while the game's own menus receive touch input.
 internal sealed class AndroidTouchControls : MonoBehaviour
 {
@@ -32,10 +32,12 @@ internal sealed class AndroidTouchControls : MonoBehaviour
         var root = new GameObject("Android touch controls");
         DontDestroyOnLoad(root);
         var controls = root.AddComponent<AndroidTouchControls>();
+#if UNITY_ANDROID && !UNITY_EDITOR
         using var unity = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
         using var activity = unity.GetStatic<AndroidJavaObject>("currentActivity");
         using var intent = activity.Call<AndroidJavaObject>("getIntent");
         controls.forceTest = intent.Call<bool>("getBooleanExtra", "megabonk_touch_controls_probe", false);
+#endif
     }
 
     private void Update()
@@ -678,6 +680,7 @@ internal static class AndroidTouchSettingsBridge
             }
         }
     }
+#if UNITY_ANDROID && !UNITY_EDITOR
     private static AndroidJavaObject Preferences()
     {
         using var unity = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
@@ -721,5 +724,9 @@ internal static class AndroidTouchSettingsBridge
         if (clearPending) edit.Call<AndroidJavaObject>("remove", "pending").Dispose();
         if (!edit.Call<bool>("commit")) throw new IOException("cannot persist touch settings");
     }
+#else
+    internal static void ApplyLauncherChanges() { }
+    internal static void Publish() { PlayerPrefs.Save(); }
+#endif
 }
 #endif

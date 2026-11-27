@@ -40,6 +40,8 @@ def main():
     if output.is_relative_to(project) or project.is_relative_to(output):
         parser.error('output must be separate from the project')
     mono_root = editor.parent / 'Data/MonoBleedingEdge'
+    if not mono_root.is_dir():
+        mono_root = editor.parent.parent / 'MonoBleedingEdge'
     mono, lib = mono_root / 'bin/mono', mono_root / 'lib/mono/4.5'
     compiler = lib / 'mcs.exe'
     cecil = mono_root / 'lib/mono/gac/Mono.Cecil/0.11.1.0__0738eb9f132ed756/Mono.Cecil.dll'

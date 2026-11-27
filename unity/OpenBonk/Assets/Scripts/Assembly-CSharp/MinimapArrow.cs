@@ -29,8 +29,8 @@ public class MinimapArrow : MonoBehaviour
 			if (distance > threshold) meshRenderer.enabled = true;
 			return;
 		}
-		float angle = 90f - Mathf.Atan2(direction.z, direction.x) * Mathf.Rad2Deg;
-		transform.rotation = Quaternion.Euler(0f, angle, 0f);
+		if (direction.sqrMagnitude < 0.0001f) return;
+		transform.rotation = Quaternion.LookRotation(Vector3.down, direction);
 		transform.position = player.minimapCamera.transform.position + direction.normalized * (player.minimapCamera.orthographicSize * 0.8f) + Vector3.down * 20f;
 	}
 

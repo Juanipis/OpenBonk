@@ -1,4 +1,4 @@
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -23,10 +23,16 @@ internal static class AndroidLuaMods
         public string[] hooks;
     }
 
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+#if UNITY_IOS
+    private const string LuaLib = "__Internal";
+#else
+    private const string LuaLib = "megabonk_lua";
+#endif
+
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int megabonk_lua_eval(byte[] source, out double value, byte[] error, UIntPtr errorSize);
 
-    [DllImport("megabonk_lua", CallingConvention = CallingConvention.Cdecl)]
+    [DllImport(LuaLib, CallingConvention = CallingConvention.Cdecl)]
     private static extern int megabonk_lua_eval_values(byte[] source, int count, [Out] double[] values, byte[] error, UIntPtr errorSize);
 
     private static PlayerInventory lastInventory;
@@ -37,6 +43,7 @@ internal static class AndroidLuaMods
     internal sealed class ModInfo { internal string id; internal bool enabled; }
 
     private static string PreferenceKey(string id) => "megabonk.lua.enabled." + Convert.ToBase64String(Encoding.UTF8.GetBytes(id));
+#if UNITY_ANDROID
     private static AndroidJavaObject ModPreferences()
     {
         using (var unity = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
@@ -69,6 +76,19 @@ internal static class AndroidLuaMods
             if (!editor.Call<bool>("commit")) throw new IOException("Could not save mod choice");
         }
     }
+#else
+    private static bool Enabled(Manifest manifest)
+    {
+        if (PlayerPrefs.HasKey(PreferenceKey(manifest.id))) return PlayerPrefs.GetInt(PreferenceKey(manifest.id)) != 0;
+        return manifest.enabled;
+    }
+
+    internal static void SetEnabled(string id, bool enabled)
+    {
+        PlayerPrefs.SetInt(PreferenceKey(id), enabled ? 1 : 0);
+        PlayerPrefs.Save();
+    }
+#endif
 
     internal static List<ModInfo> ListMods()
     {

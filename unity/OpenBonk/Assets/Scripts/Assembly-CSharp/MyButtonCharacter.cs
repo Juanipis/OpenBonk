@@ -58,11 +58,18 @@ public class MyButtonCharacter : MyButton
 	{
 		this.data = data;
 		canUseCharacter = false;
+		if (unavailableOverlay != null) unavailableOverlay.SetActive(false);
+		if (requiresPurchaseOverlay != null) requiresPurchaseOverlay.SetActive(false);
+		if (star != null) star.SetActive(false);
 		if (data == null || !data.isEnabled)
 		{
 			characterData = null;
 			if (t_name != null) t_name.text = "???";
-			if (i_icon != null && Assets.Scripts.Managers.IconManager.Instance != null) i_icon.texture = Assets.Scripts.Managers.IconManager.Instance.questionMark;
+			if (i_icon != null)
+			{
+				i_icon.color = Color.white;
+				if (Assets.Scripts.Managers.IconManager.Instance != null) i_icon.texture = Assets.Scripts.Managers.IconManager.Instance.questionMark;
+			}
 			cantUseCharacterReason = "Character not enabled..";
 			return;
 		}

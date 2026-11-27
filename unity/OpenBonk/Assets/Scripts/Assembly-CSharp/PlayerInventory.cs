@@ -63,6 +63,13 @@ public class PlayerInventory
 
 	public int goldInt { get; private set; }
 
+	public void RestoreGold(float savedGold)
+	{
+		gold = Mathf.Max(0f, savedGold);
+		goldInt = Mathf.FloorToInt(gold);
+		A_GoldChange?.Invoke(this, 0);
+	}
+
 	public PlayerInventory(CharacterData characterData, bool ignoreShopItems = false)
 	{
 		this.characterData = characterData;

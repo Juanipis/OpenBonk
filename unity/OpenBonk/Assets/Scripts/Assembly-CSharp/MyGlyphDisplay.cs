@@ -23,7 +23,7 @@ public class MyGlyphDisplay : MonoBehaviour
 	private ActionElementMap elementMap;
 #endif
 	private string nativeAction;
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 	private bool lastTouchMode;
 	private string lastLocale;
 	private static bool TouchMode => SaveManager.Instance?.config?.cfControlSettings != null && SaveManager.Instance.config.cfControlSettings.touch_controls != 0;
@@ -36,7 +36,7 @@ public class MyGlyphDisplay : MonoBehaviour
 
 	private void OnEnable()
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		KeyListener.A_MapChanged += RefreshNativeAction;
 		RefreshNativeAction();
 #endif
@@ -44,7 +44,7 @@ public class MyGlyphDisplay : MonoBehaviour
 
 	private void OnDisable()
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		KeyListener.A_MapChanged -= RefreshNativeAction;
 #endif
 	}
@@ -61,7 +61,7 @@ public class MyGlyphDisplay : MonoBehaviour
 
 	public void SetAction(string action)
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		nativeAction = action;
 		ShowNativeAction(action);
 #endif
@@ -73,7 +73,7 @@ public class MyGlyphDisplay : MonoBehaviour
 	internal void ShowNativeAction(string action)
 	{
 		string label = null;
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		lastTouchMode = TouchMode;
 		lastLocale = CurrentLocale;
 		string touchLabel = lastTouchMode ? AndroidControlText.TouchAction(action) : null;

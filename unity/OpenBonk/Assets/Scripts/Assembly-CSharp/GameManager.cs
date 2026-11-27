@@ -185,6 +185,10 @@ public class GameManager : MonoBehaviour
 			return;
 		}
 		hasSetMapDifficulty = true;
+		if (IOSRunSaveManager.IsRestoringRun || IOSRunSaveManager.WasRestoredThisScene)
+		{
+			return;
+		}
 		if (MapController.currentMap == null || MapController.currentMap.eMap != EMap.Graveyard || inventory == null || inventory.statInventory == null)
 		{
 			return;
@@ -227,10 +231,14 @@ public class GameManager : MonoBehaviour
 	{
 		FinalFightController.isFightingFinalBoss = false;
 		A_StageStarted?.Invoke();
-		if (MapController.IsFirstStage())
+		if (MapController.IsFirstStage() || IOSRunSaveManager.HasPendingResume)
 		{
 			HasRaisedRunStarted = true;
 			A_RunStarted?.Invoke();
+		}
+		if (IOSRunSaveManager.HasPendingResume)
+		{
+			IOSRunSaveManager.ApplyPendingResumeTimersToScene(this);
 		}
 	}
 

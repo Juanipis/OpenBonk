@@ -95,7 +95,7 @@ public class PlayerInput : MonoBehaviour
 			moveHorizontal = -moveHorizontal;
 			moveVertical = -moveVertical;
 		}
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		if (AndroidNativeInput.PhysicalJumpDown)
 #else
 		if (MyInputManager.GetButtonDown(MyInputManager.Jump) ||
@@ -139,7 +139,7 @@ public class PlayerInput : MonoBehaviour
 
 	public void RotationInput()
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		ManualRotation();
 		PlayerCamera.Instance.CameraInput(cameraRotation);
 #else
@@ -161,7 +161,7 @@ public class PlayerInput : MonoBehaviour
 		var controls = SaveManager.Instance.config.cfControlSettings;
 		float mouseX = Input.GetAxis(stringMouseX);
 		float mouseY = Input.GetAxis(stringMouseY);
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		// Unity can expose a touchscreen drag as mouse motion as well. The
 		// touch sticks already provide look input, so do not count that drag a
 		// second time while a finger is down. A mouse still works without touch.
@@ -216,7 +216,7 @@ public class PlayerInput : MonoBehaviour
 		if (GameManager.Instance == null || !GameManager.Instance.IsPlaying() ||
 			MyPlayer.Instance == null || MyPlayer.Instance.playerMovement == null || MyTime.paused) return;
 		MyPlayer player = MyPlayer.Instance;
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		if (AndroidTouchInput.TakeJumpRequest() && CanInput() && MyTime.unpauseTick < MyTime.tick && !IsConsoleOpen())
 			QueueJump();
 		holdingJump = AndroidNativeInput.PhysicalJumpHeld || AndroidTouchInput.Held(MyInputManager.Jump);

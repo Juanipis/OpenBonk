@@ -71,6 +71,8 @@ namespace Assets.Scripts.Actors.Player
 
 		private Dictionary<GameObject, float> enemyCooldowns = new Dictionary<GameObject, float>();
 
+		private readonly List<GameObject> expiredEnemyCooldowns = new List<GameObject>(8);
+
 		private float enemyAttackCooldown = 0.3f;
 
 		private int enemyLayer;
@@ -158,16 +160,20 @@ namespace Assets.Scripts.Actors.Player
 			Physics.IgnoreLayerCollision(LayerMask.NameToLayer("Player"), LayerMask.NameToLayer("Enemy"), false);
 			fogOfWar.transform.SetParent(null);
 			fogOfWar.SetActive(true);
-#if UNITY_ANDROID && !UNITY_EDITOR
-			AndroidLuaMods.ApplySpawnTomes(inventory);
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+			if (!IOSRunSaveManager.WasRestoredThisScene)
+				AndroidLuaMods.ApplySpawnTomes(inventory);
 #endif
+			if (IOSRunSaveManager.WasRestoredThisScene)
+				IOSRunSaveManager.OnResumedPlayerSpawned();
 		}
 
 		public void StartPlayer(ECharacter character, Vector3 direction)
 		{
 			CharacterData characterData = DataManager.Instance.GetCharacterData(character);
 			inventory = MapController.GetPlayerInventory(characterData);
-#if UNITY_ANDROID && !UNITY_EDITOR
+			bool restored = IOSRunSaveManager.TryRestorePendingIntoLivePlayer(this);
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 			// The exported player hierarchy has the ZapBar controller inactive.
 			// Enable it after inventory initialization so its original Start can reveal the Zap UI.
 			foreach (var zapUi in GetComponentsInChildren<ZapBar>(true))
@@ -181,6 +187,7 @@ namespace Assets.Scripts.Actors.Player
 			if (UiManager.Instance != null) UiManager.Instance.colorFilterUi.ResetFilter();
 			hasStarted = true;
 			A_PlayerInventoryInitialized?.Invoke(inventory);
+			if (restored) IOSRunSaveManager.FinishRestoreAfterInventoryInit(this);
 		}
 
 		public void RefreshSize(CharacterData characterData, Vector3 direction, float sizeMultiplier = 1f)
@@ -258,9 +265,9 @@ namespace Assets.Scripts.Actors.Player
 			if (!EnemyManager.Instance.GetEnemy(other.collider, out Enemy enemy)) return;
 			enemyCooldowns[other.gameObject] = MyTime.time + enemyAttackCooldown;
 			inventory.playerHealth.DamagePlayer(enemy, transform.position - other.GetContact(0).point);
-			var expired = new List<GameObject>();
-			foreach (var entry in enemyCooldowns) if (entry.Value <= MyTime.time) expired.Add(entry.Key);
-			foreach (var key in expired) enemyCooldowns.Remove(key);
+			expiredEnemyCooldowns.Clear();
+			foreach (var entry in enemyCooldowns) if (entry.Value <= MyTime.time) expiredEnemyCooldowns.Add(entry.Key);
+			for (int i = 0; i < expiredEnemyCooldowns.Count; i++) enemyCooldowns.Remove(expiredEnemyCooldowns[i]);
 			A_CollidedEnemy?.Invoke();
 		}
 

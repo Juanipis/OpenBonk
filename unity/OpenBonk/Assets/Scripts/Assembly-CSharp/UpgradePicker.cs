@@ -12,7 +12,7 @@ using UnityEngine;
 using Assets.Scripts.Actors.Player;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
-#if UNITY_ANDROID
+#if (UNITY_ANDROID || UNITY_IOS)
 using Assets.Scripts.UI.Mouse;
 using TMPro;
 using UnityEngine.Localization.Settings;
@@ -44,7 +44,7 @@ public class UpgradePicker : MonoBehaviour
 
 	public bool banishMode { get; private set; }
 
-#if UNITY_ANDROID
+#if (UNITY_ANDROID || UNITY_IOS)
 	private UpgradeButton tooltipSelectedOffer;
 	private ToolTipsText controllerTooltip;
 	private int controllerTooltipIndex = -1;
@@ -53,7 +53,7 @@ public class UpgradePicker : MonoBehaviour
 
 	public void ShuffleUpgrades(EEncounter encounterType)
 	{
-#if UNITY_ANDROID
+#if (UNITY_ANDROID || UNITY_IOS)
 		ClearControllerTooltip();
 #endif
 		banishCooldownOverAtTime = 0f;
@@ -216,12 +216,12 @@ public class UpgradePicker : MonoBehaviour
 		KeyboardInput();
 		if (banishMode && MyInputManager.GetButtonDown(MyInputManager.UICancel))
 			StopBanishMode();
-#if UNITY_ANDROID
+#if (UNITY_ANDROID || UNITY_IOS)
 		UpdateControllerTooltip();
 #endif
 	}
 
-#if UNITY_ANDROID
+#if (UNITY_ANDROID || UNITY_IOS)
 	private void OnDisable() { ClearControllerTooltip(); }
 
 	private void UpdateControllerTooltip()

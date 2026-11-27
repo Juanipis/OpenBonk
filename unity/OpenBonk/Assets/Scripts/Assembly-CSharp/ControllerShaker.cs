@@ -37,8 +37,8 @@ public class ControllerShaker : MonoBehaviour
 #if UNITY_EDITOR
 		if (TestShake != null) { TestShake(motor, intensity, duration); return; }
 #endif
-#if UNITY_ANDROID && !UNITY_EDITOR
-		AndroidControllerVibration.Shake(intensity, duration);
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+		AndroidControllerVibration.Shake(intensity * GetGlobalIntensity(), duration);
 #else
 		var player = MyInputManager.GetPlayer();
 		var joystick = player.controllers.GetLastActiveController() as Rewired.Joystick;
@@ -54,7 +54,7 @@ public class ControllerShaker : MonoBehaviour
 #if UNITY_EDITOR
 		if (TestStop != null) { TestStop(); return; }
 #endif
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		AndroidControllerVibration.Stop();
 #else
 		MyInputManager.GetPlayer().StopVibration();
@@ -67,7 +67,7 @@ public class ControllerShaker : MonoBehaviour
 #if UNITY_EDITOR
 		if (TestShake != null) return true;
 #endif
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		return AndroidControllerVibration.Available();
 #else
 		var player = MyInputManager.GetPlayer();

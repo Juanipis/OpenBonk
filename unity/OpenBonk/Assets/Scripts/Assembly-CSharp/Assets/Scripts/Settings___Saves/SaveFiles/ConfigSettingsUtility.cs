@@ -95,22 +95,40 @@ namespace Assets.Scripts.Settings___Saves.SaveFiles
 
 		public static Resolution[] GetMyResolutions()
 		{
+#if UNITY_IOS && !UNITY_EDITOR
+			int sysW = Display.main != null && Display.main.systemWidth > 0 ? Display.main.systemWidth : Screen.currentResolution.width;
+			int sysH = Display.main != null && Display.main.systemHeight > 0 ? Display.main.systemHeight : Screen.currentResolution.height;
+			if (sysW <= 0 || sysH <= 0) { sysW = Screen.width; sysH = Screen.height; }
+			int longSide = Mathf.Max(sysW, sysH);
+			int shortSide = Mathf.Min(sysW, sysH);
+			int[] scales = { 60, 75, 85, 100 };
+			var iosModes = new List<Resolution>(scales.Length);
+			foreach (int pct in scales)
+			{
+				int w = Mathf.Max(2, (longSide * pct / 100) & ~1);
+				int h = Mathf.Max(2, (shortSide * pct / 100) & ~1);
+				var mode = new Resolution { width = w, height = h };
+				if (!iosModes.Exists(existing => AreResolutionSame(existing, mode))) iosModes.Add(mode);
+			}
+			return iosModes.ToArray();
+#else
 			var unique = new List<Resolution>();
 			foreach (Resolution resolution in Screen.resolutions)
 			{
 				var mode = resolution;
 #if UNITY_ANDROID && !UNITY_EDITOR
-				// Android may report display modes in the panel's natural portrait orientation.
+				// Mobile platforms may report display modes in the panel's natural portrait orientation.
 				if (mode.width < mode.height) { int width = mode.width; mode.width = mode.height; mode.height = width; }
 #endif
 				if (!unique.Exists(existing => AreResolutionSame(existing, mode))) unique.Add(mode);
 			}
 #if UNITY_ANDROID && !UNITY_EDITOR
-			// Some Android devices do not expose a mode list; retain their current display size as a selectable entry.
+			// Some mobile devices do not expose a mode list; retain their current display size as a selectable entry.
 			if (unique.Count == 0 && Screen.width > 0 && Screen.height > 0)
 				unique.Add(new Resolution { width = Screen.width, height = Screen.height });
 #endif
 			return unique.ToArray();
+#endif
 		}
 
 		public static int GetCurrentResolutionIndex(Resolution[] modes, int configuredIndex, int width, int height)
@@ -125,8 +143,12 @@ namespace Assets.Scripts.Settings___Saves.SaveFiles
 		public static string[] GetControllers()
 		{
 			var names = new List<string> { "None" };
-#if UNITY_ANDROID && !UNITY_EDITOR
-			foreach (string name in Input.GetJoystickNames()) if (!string.IsNullOrEmpty(name)) names.Add(name);
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+#if UNITY_IOS && !UNITY_EDITOR
+			string gcName = IOSControllerBridge.GetControllerName();
+			if (!string.IsNullOrEmpty(gcName)) names.Add(gcName);
+#endif
+			foreach (string name in Input.GetJoystickNames()) if (!string.IsNullOrEmpty(name) && !names.Contains(name)) names.Add(name);
 #else
 			foreach (var joystick in Rewired.ReInput.controllers.Joysticks) names.Add(joystick.name);
 #endif
@@ -140,7 +162,7 @@ namespace Assets.Scripts.Settings___Saves.SaveFiles
 
 		private static string[] GetMonitorNames()
 		{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 			return new[] { "Primary" };
 #else
 			var displays = new List<DisplayInfo>();

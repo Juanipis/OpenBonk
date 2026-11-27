@@ -75,7 +75,7 @@ public class InteractableCoffin : BaseInteractable
 		hasActiveFight = false;
 		if (audio != null) audioVolume = audio.volume;
 		if (fogOfWarRenderer != null) fogOfWarMaterial = fogOfWarRenderer.material;
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		// Each coffin owns its material instance, so GPU instancing cannot batch these spheres.
 		if (fogOfWarMaterial != null) fogOfWarMaterial.enableInstancing = false;
 #endif

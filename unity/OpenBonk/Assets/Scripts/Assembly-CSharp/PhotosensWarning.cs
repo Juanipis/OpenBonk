@@ -117,7 +117,7 @@ public class PhotosensWarning : MonoBehaviour
 		if (save != null && save.config != null && save.config.otherSettings != null)
 		{
 			save.config.otherSettings.hasAcceptedPhotoSensitivity = true;
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 			save.SaveConfig();
 #endif
 		}

@@ -9,12 +9,16 @@ using UnityEngine.SceneManagement;
 public static class OpenBonkUiRenderTargets
 {
     private static readonly Dictionary<int, float> retryAfter = new Dictionary<int, float>();
+    private static readonly HashSet<int> preparedIds = new HashSet<int>();
+    private static readonly HashSet<int> nonUiTargetIds = new HashSet<int>();
 
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Install()
     {
         retryAfter.Clear();
+        preparedIds.Clear();
+        nonUiTargetIds.Clear();
         SceneManager.sceneLoaded -= OnSceneLoaded;
         SceneManager.sceneLoaded += OnSceneLoaded;
         Camera.onPreCull -= BeforeCameraRender;
@@ -25,6 +29,8 @@ public static class OpenBonkUiRenderTargets
     private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
     {
         retryAfter.Clear();
+        preparedIds.Clear();
+        nonUiTargetIds.Clear();
         foreach (var root in scene.GetRootGameObjects())
             foreach (var camera in root.GetComponentsInChildren<Camera>(true))
                 Prepare(camera);
@@ -55,12 +61,27 @@ public static class OpenBonkUiRenderTargets
 
     public static bool Prepare(Camera camera)
     {
-        if (camera == null || !IsUiTarget(camera.targetTexture)) return false;
+        if (camera == null) return false;
         var target = camera.targetTexture;
+        if (target == null) return false;
+        int id = target.GetInstanceID();
+        if (preparedIds.Contains(id))
+        {
+            if (target.IsCreated()) return true;
+            preparedIds.Remove(id);
+        }
+        else if (nonUiTargetIds.Contains(id))
+        {
+            return false;
+        }
+        if (!IsUiTarget(target))
+        {
+            nonUiTargetIds.Add(id);
+            return false;
+        }
         // These LDR UI cameras do not need an HDR intermediate or MSAA resolve.
         camera.allowHDR = false;
         camera.allowMSAA = false;
-        int id = target.GetInstanceID();
         if (retryAfter.TryGetValue(id, out float retry) && Time.realtimeSinceStartup < retry)
             return false;
 
@@ -75,9 +96,17 @@ public static class OpenBonkUiRenderTargets
             return Failed(target, "no supported RGBA8 color and depth/stencil attachment");
 
         var descriptor = target.descriptor;
+#if UNITY_IOS && !UNITY_EDITOR
+        if (target.name == "MinimapTexture" && (descriptor.width < 512 || descriptor.height < 512))
+        {
+            descriptor.width = 512;
+            descriptor.height = 512;
+        }
+#endif
         bool changed = descriptor.graphicsFormat != color || descriptor.depthStencilFormat != depth ||
             descriptor.msaaSamples != 1 || descriptor.useMipMap || descriptor.autoGenerateMips ||
-            descriptor.bindMS || descriptor.enableRandomWrite || descriptor.memoryless != RenderTextureMemoryless.None;
+            descriptor.bindMS || descriptor.enableRandomWrite || descriptor.memoryless != RenderTextureMemoryless.None ||
+            descriptor.width != target.width || descriptor.height != target.height;
         if (changed)
         {
             target.Release();
@@ -94,9 +123,14 @@ public static class OpenBonkUiRenderTargets
         }
 
         // Lost targets (for example after suspend) must be recreated in place.
-        if (target.IsCreated()) return true;
+        if (target.IsCreated())
+        {
+            preparedIds.Add(id);
+            return true;
+        }
         if (!target.Create() || !target.IsCreated()) return Failed(target, "Create failed");
         retryAfter.Remove(id);
+        preparedIds.Add(id);
         Debug.Log($"OpenBonk UI render target ready: {target.name}, {target.width}x{target.height}, color={target.graphicsFormat}, depth={target.depthStencilFormat}, gpu={SystemInfo.graphicsDeviceName}, api={SystemInfo.graphicsDeviceType}");
         return true;
     }

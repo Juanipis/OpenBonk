@@ -83,6 +83,11 @@ namespace Assets.Scripts.Inventory__Items__Pickups.AbilitiesPassive.Implementati
 			return GameManager.Instance != null && !GameManager.Instance.isCrypt;
 		}
 
+		public override void OnRestoreLevel(int level)
+		{
+			if (level > 0) OnLevelup(level);
+		}
+
 		private void OnLevelup(int level)
 		{
 			hitsToFullyResetSpeed = Mathf.Clamp(hitsToFullyResetSpeedMin + Mathf.FloorToInt((float)level / levelPerHitIncrease), hitsToFullyResetSpeedMin, hitsToFullyResetSpeedMax);

@@ -57,6 +57,17 @@ public static class RebuildAndroidLocalization
 	[MenuItem("Megabonk/Rebuild Android Localization")]
 	public static void Build()
 	{
+		BuildForTarget(BuildTargetGroup.Android, BuildTarget.Android, "Android Addressables built.");
+	}
+
+	[MenuItem("Megabonk/Rebuild iOS Localization")]
+	public static void BuildIOS()
+	{
+		BuildForTarget(BuildTargetGroup.iOS, BuildTarget.iOS, "iOS Addressables built.");
+	}
+
+	private static void BuildForTarget(BuildTargetGroup targetGroup, BuildTarget buildTarget, string successTag)
+	{
 		try
 		{
 			string projectRoot = Directory.GetParent(Application.dataPath).FullName;
@@ -149,14 +160,14 @@ public static class RebuildAndroidLocalization
 				addressableEntry.SetLabel("Locale-" + tableData.locale, true, true, false);
 			}
 
-			EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+			EditorUserBuildSettings.SwitchActiveBuildTarget(targetGroup, buildTarget);
 			AssetDatabase.SaveAssets();
 			AssetDatabase.Refresh();
 			AddressableAssetSettings.BuildPlayerContent(out AddressablesPlayerBuildResult buildResult);
 			if (!string.IsNullOrEmpty(buildResult.Error))
-				throw new InvalidOperationException("Android Addressables build failed: " + buildResult.Error);
+				throw new InvalidOperationException("Addressables build failed: " + buildResult.Error);
 
-			Debug.Log("Restored " + data.locales.Count + " locales and " + data.tables.Count + " string tables from " + exportPath + "; Android Addressables built.");
+			Debug.Log("Restored " + data.locales.Count + " locales and " + data.tables.Count + " string tables from " + exportPath + "; " + successTag);
 			EditorApplication.Exit(0);
 		}
 		catch (Exception exception)

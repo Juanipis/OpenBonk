@@ -29,7 +29,7 @@ Shader "Sprites/Diffuse Emit" {
             struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
             struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; half3 normal : TEXCOORD1; half3 ambient : TEXCOORD2; float3 worldPosition : TEXCOORD3; UNITY_SHADOW_COORDS(4) };
             v2f vert(appdata v) {
-                v2f o; o.pos = UnityObjectToClipPos(v.vertex);
+                v2f o; UNITY_INITIALIZE_OUTPUT(v2f, o); o.pos = UnityObjectToClipPos(v.vertex);
                 #ifdef PIXELSNAP_ON
                 o.pos = UnityPixelSnap(o.pos);
                 #endif
@@ -71,7 +71,7 @@ Shader "Sprites/Diffuse Emit" {
             struct appdataAdd { float4 vertex : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
             struct v2fAdd { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; half3 normal : TEXCOORD1; float3 worldPosition : TEXCOORD2; UNITY_LIGHTING_COORDS(3, 4) };
             v2fAdd vertAdd(appdataAdd v) {
-                v2fAdd o; o.pos = UnityObjectToClipPos(v.vertex);
+                v2fAdd o; UNITY_INITIALIZE_OUTPUT(v2fAdd, o); o.pos = UnityObjectToClipPos(v.vertex);
                 #ifdef PIXELSNAP_ON
                 o.pos = UnityPixelSnap(o.pos);
                 #endif

@@ -74,7 +74,7 @@ public class CharacterInfoUI : MonoBehaviour
 		if (i_character != null) i_character.texture = unlocked ? character.GetIcon() : Assets.Scripts.Managers.IconManager.Instance != null ? Assets.Scripts.Managers.IconManager.Instance.questionMark : null;
 		if (t_weaponName != null) t_weaponName.text = unlocked && character.weapon != null ? character.weapon.GetName() : "???";
 		if (t_weaponDesc != null) t_weaponDesc.text = unlocked && character.weapon != null ? character.weapon.GetDescription() : "???";
-		if (i_weapon != null) i_weapon.texture = unlocked && character.weapon != null ? character.weapon.GetIcon() : null;
+		if (i_weapon != null) { i_weapon.gameObject.SetActive(unlocked && character.weapon != null); i_weapon.texture = unlocked && character.weapon != null ? character.weapon.GetIcon() : null; }
 		if (t_passiveName != null) t_passiveName.text = unlocked && character.passive != null ? character.passive.GetName() : "???";
 		if (t_passiveDesc != null) t_passiveDesc.text = unlocked && character.passive != null ? character.passive.GetDescription() : "???";
 		if (i_passive != null) { i_passive.gameObject.SetActive(unlocked && character.passive != null); i_passive.texture = unlocked && character.passive != null ? character.passive.icon : null; }

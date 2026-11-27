@@ -458,6 +458,15 @@ public class MapGenerationController : MonoBehaviour
 			}
 		}
 		throw new InvalidOperationException("Cannot start the original map: selected map or stage is missing, or map type is unsupported.");
+#elif UNITY_IOS && !UNITY_EDITOR
+		MapData selectedMap = MapController.currentMap;
+		if (CanUseRecoveredMap(selectedMap) && MapController.currentStage != null)
+		{
+			UnityEngine.Debug.Log($"iOS gameplay route: recovered map={selectedMap?.name}, stage={MapController.currentStage?.name}");
+			StartCoroutine(GenerateMap());
+			return;
+		}
+		throw new InvalidOperationException("Cannot start the original map: selected map or stage is missing, or map type is unsupported.");
 #endif
 	}
 

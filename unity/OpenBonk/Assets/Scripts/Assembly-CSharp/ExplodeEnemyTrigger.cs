@@ -6,11 +6,17 @@ public class ExplodeEnemyTrigger : MonoBehaviour
 {
 	public float radius;
 
+	private static readonly Collider[] overlapBuffer = new Collider[64];
+	private static int cachedEnemyLayer = -1;
+
 	private void Start()
 	{
-		foreach (Collider collider in Physics.OverlapSphere(transform.position, radius, GameManager.Instance.whatIsEnemy))
+		if (cachedEnemyLayer < 0) cachedEnemyLayer = LayerMask.NameToLayer("Enemy");
+		int count = Physics.OverlapSphereNonAlloc(transform.position, radius, overlapBuffer, GameManager.Instance.whatIsEnemy);
+		for (int i = 0; i < count; i++)
 		{
-			if (collider.gameObject.layer != LayerMask.NameToLayer("Enemy") ||
+			Collider collider = overlapBuffer[i];
+			if (collider == null || collider.gameObject.layer != cachedEnemyLayer ||
 				!EnemyManager.Instance.GetEnemy(collider, out var enemy)) continue;
 			Vector3 delta = collider.transform.position - transform.position;
 			float distanceFactor = (delta.magnitude - 1f) / radius;

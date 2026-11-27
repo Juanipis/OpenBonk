@@ -9,7 +9,7 @@ public class SettingsCurrentController : MonoBehaviour
 {
 	public TextMeshProUGUI t_controller;
 
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 	private float nextControllerCheck;
 	private string displayedController;
 
@@ -37,7 +37,7 @@ public class SettingsCurrentController : MonoBehaviour
 
 	private void OnEnable()
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		displayedController = null;
 		Refresh();
 #endif
@@ -45,14 +45,20 @@ public class SettingsCurrentController : MonoBehaviour
 
 	private void Refresh()
 	{
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 		if (t_controller == null) return;
 		string controllerName = null;
-		foreach (string name in Input.GetJoystickNames())
+#if UNITY_IOS && !UNITY_EDITOR
+		controllerName = IOSControllerBridge.GetControllerName();
+#endif
+		if (string.IsNullOrWhiteSpace(controllerName))
 		{
-			if (string.IsNullOrWhiteSpace(name)) continue;
-			controllerName = name;
-			break;
+			foreach (string name in Input.GetJoystickNames())
+			{
+				if (string.IsNullOrWhiteSpace(name)) continue;
+				controllerName = name;
+				break;
+			}
 		}
 		string display = controllerName ?? LocalizationUtility.GetLocalizedString("MainMenuOther", "NONE", "None");
 		if (display == displayedController) return;
