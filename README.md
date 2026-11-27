@@ -3,11 +3,14 @@
 [![Release](https://img.shields.io/github/v/release/martin2844/OpenBonk?include_prereleases&label=release&color=ff9f0a)](https://github.com/martin2844/OpenBonk/releases)
 [![Status: beta](https://img.shields.io/badge/status-beta-8b5cf6)](https://github.com/martin2844/OpenBonk/releases)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3ddc84?logo=android&logoColor=white)](#start-playing)
+[![iOS 15+](https://img.shields.io/badge/iOS-15%2B-007aff?logo=apple&logoColor=white)](docs/IOS_BUILD.md)
 [![Content mods: experimental](https://img.shields.io/badge/content%20mods-experimental-8b5cf6)](docs/MODDING.md)
 [![Lua mods: experimental](https://img.shields.io/badge/Lua%20mods-experimental-5468ff?logo=lua&logoColor=white)](docs/MODDING.md)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/martin2844)
 
-**Play Megabonk on Android with a native launcher, controller or touch input, a PC-style 16:9 render mode and a mod catalog with maps, bosses, characters and Lua weapons.**
+> **iOS Port Fork:** This fork extends [martin2844/OpenBonk](https://github.com/martin2844/OpenBonk) with a native **iOS** port (GameController + CoreHaptics, Metal Dynamic Resolution, Safe Area, Mid-Run Save & Resume with auto slow-motion grace, thermal throttling, and Final Swarm horde optimizations). No game assets or binaries are included — bring your own legal Steam copy of Megabonk. See **[docs/IOS_BUILD.md](docs/IOS_BUILD.md)** to build and install on iOS.
+
+**Play Megabonk on Android (and iOS via source build) with a native launcher, controller or touch input, a PC-style 16:9 render mode and a mod catalog with maps, bosses, characters and Lua weapons.**
 
 OpenBonk is an unofficial community project in beta. Bring your own compatible Steam copy of Megabonk: the launcher prepares its data on your Android device.
 
