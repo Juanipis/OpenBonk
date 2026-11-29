@@ -164,6 +164,12 @@ public static class NativeIOSBuild
 
 	private static void BuildIOSCore()
 	{
+		if (EditorUtility.scriptCompilationFailed)
+		{
+			throw new InvalidOperationException(
+				"Refusing to export iOS Xcode project while Editor script compilation has errors " +
+				"(ensure Assets/csc.rsp defines OPENBONK_NO_REWIRED and OPENBONK_BETA_NO_PROBES).");
+		}
 		const BuildTargetGroup targetGroup = BuildTargetGroup.iOS;
 		EditorUserBuildSettings.SwitchActiveBuildTarget(targetGroup, BuildTarget.iOS);
 
