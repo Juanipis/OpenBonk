@@ -26,7 +26,11 @@ public class MyGlyphDisplay : MonoBehaviour
 #if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
 	private bool lastTouchMode;
 	private string lastLocale;
+#if UNITY_IOS && !UNITY_EDITOR
+	private static bool TouchMode => IOSControllerBridge.TouchOverlayActive;
+#else
 	private static bool TouchMode => SaveManager.Instance?.config?.cfControlSettings != null && SaveManager.Instance.config.cfControlSettings.touch_controls != 0;
+#endif
 	private static string CurrentLocale => UnityEngine.Localization.Settings.LocalizationSettings.SelectedLocale?.Identifier.Code ?? "en";
 	private void Update()
 	{

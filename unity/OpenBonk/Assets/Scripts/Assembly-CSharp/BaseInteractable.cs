@@ -89,4 +89,8 @@ public abstract class BaseInteractable : MonoBehaviour
 	{
 		return string.Empty;
 	}
+
+	public virtual void RestoreConsumed()
+	{
+	}
 }

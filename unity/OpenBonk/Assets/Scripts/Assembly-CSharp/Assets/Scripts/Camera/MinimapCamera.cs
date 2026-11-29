@@ -44,6 +44,31 @@ namespace Assets.Scripts.Camera
 
 		private float baseArrowScale = 25f;
 
+		private bool pendingRestoreBossSpotted;
+
+#if UNITY_IOS && !UNITY_EDITOR
+		private const float MinimapRenderInterval = 0.05f; // 20 Hz on iOS
+		private float minimapRenderAccum = 1f;
+		private float lastRenderedOrtho = -1f;
+#endif
+
+		public bool IsBossSpotted => bossSpotted;
+
+		public void RestoreBossSpotted()
+		{
+			if (bossSpotted) return;
+			if (bossSpawner != null)
+			{
+				AddArrow(bossSpawner, bossColor);
+				bossSpotted = true;
+				pendingRestoreBossSpotted = false;
+			}
+			else
+			{
+				pendingRestoreBossSpotted = true;
+			}
+		}
+
 		private void Start()
 		{
 			if (arrowPrefab != null && arrowPrefab.localScale.x > 0.01f) baseArrowScale = arrowPrefab.localScale.x;
@@ -52,14 +77,23 @@ namespace Assets.Scripts.Camera
 			nextBossFindTime = Time.time + 1f;
 			InteractableBossSpawner.A_BossSpawned += OnBossSpawnerInteract;
 			InteractableBossSpawner.A_BossDefeated += OnBossSpawnerCompleted;
+			InteractableBossSpawner.A_BossStateRestored += OnBossSpawnerCompleted;
 			Enemy.A_TargetOfInterestSpawn += OnEnemySpawn;
 			Enemy.A_EnemyReleasedFromPool += OnEnemyDied;
+#if UNITY_IOS && !UNITY_EDITOR
+			if (minimapCamera != null)
+			{
+				minimapCamera.enabled = false;
+				minimapRenderAccum = MinimapRenderInterval;
+			}
+#endif
 		}
 
 		private void OnDestroy()
 		{
 			InteractableBossSpawner.A_BossSpawned -= OnBossSpawnerInteract;
 			InteractableBossSpawner.A_BossDefeated -= OnBossSpawnerCompleted;
+			InteractableBossSpawner.A_BossStateRestored -= OnBossSpawnerCompleted;
 			Enemy.A_TargetOfInterestSpawn -= OnEnemySpawn;
 			Enemy.A_EnemyReleasedFromPool -= OnEnemyDied;
 		}
@@ -81,8 +115,38 @@ namespace Assets.Scripts.Camera
 			Component found = FindAnyObjectByType<InteractableBossSpawner>();
 			if (found == null) found = FindAnyObjectByType<InteractableBossSpawnerFinal>();
 			if (found == null) found = FindAnyObjectByType<InteractableCrypt>();
-			if (found != null) bossSpawner = found.transform;
+			if (found != null)
+			{
+				bossSpawner = found.transform;
+				if (pendingRestoreBossSpotted && !bossSpotted)
+				{
+					AddArrow(bossSpawner, bossColor);
+					bossSpotted = true;
+					pendingRestoreBossSpotted = false;
+				}
+			}
 		}
+
+#if UNITY_IOS && !UNITY_EDITOR
+		private void OnApplicationFocus(bool hasFocus)
+		{
+			if (hasFocus) minimapRenderAccum = MinimapRenderInterval;
+		}
+
+		private void LateUpdate()
+		{
+			if (minimapCamera == null || !minimapCamera.gameObject.activeInHierarchy) return;
+			if (MyPlayer.Instance?.inventory?.playerHealth != null && MyPlayer.Instance.inventory.playerHealth.IsDead()) return;
+			minimapRenderAccum += Time.unscaledDeltaTime;
+			bool orthoChanged = Mathf.Abs(minimapCamera.orthographicSize - lastRenderedOrtho) > 0.01f;
+			if (minimapRenderAccum >= MinimapRenderInterval || orthoChanged)
+			{
+				minimapRenderAccum = 0f;
+				lastRenderedOrtho = minimapCamera.orthographicSize;
+				minimapCamera.Render();
+			}
+		}
+#endif
 
 		private void Update()
 		{

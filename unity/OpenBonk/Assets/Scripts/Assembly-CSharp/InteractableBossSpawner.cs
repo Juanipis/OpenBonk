@@ -13,11 +13,18 @@ public class InteractableBossSpawner : BaseInteractable
 	private List<Enemy> bossEnemies;
 	public static Action A_BossSpawned;
 	public static Action<bool> A_BossDefeated;
+	public static Action<bool> A_BossStateRestored;
 	public static Action<int> A_NumBossesDefeated;
 	public GameObject preventObjectsSpawningHere;
 	public GameObject portal;
 	private int numBossesDefeated;
+	private bool bossDefeated;
+	private bool portalOpened;
 	public GameObject bossCurseFx;
+
+	public bool IsBossDefeated => bossDefeated;
+	public bool IsPortalOpened => portalOpened;
+	public bool IsBossFighting => bossEnemies != null && bossEnemies.Count > 0;
 
 	private void Awake()
 	{
@@ -57,8 +64,36 @@ public class InteractableBossSpawner : BaseInteractable
 			if (GameManager.Instance.uiManager != null && GameManager.Instance.uiManager.objectiveArrow != null)
 				GameManager.Instance.uiManager.objectiveArrow.SetTarget(portal.transform, Vector3.up * 2f, 8f, 60f);
 		}
-		A_BossDefeated?.Invoke(opensPortal || completesRun);
+		bossDefeated = true;
+		portalOpened = opensPortal || completesRun;
+		A_BossDefeated?.Invoke(portalOpened);
 		A_NumBossesDefeated?.Invoke(numBossesDefeated);
+	}
+
+	public void RestoreDefeated(bool opensPortal)
+	{
+		bossDefeated = true;
+		portalOpened = opensPortal;
+		bossEnemies = new List<Enemy>();
+		if (minimapIcon != null) minimapIcon.SetActive(false);
+		gameObject.tag = "Untagged";
+		if (GameManager.Instance != null && GameManager.Instance.bossCurses > 0 && bossCurseFx != null)
+			bossCurseFx.SetActive(true);
+		if (opensPortal && portal != null)
+		{
+			bool completesRun = MapController.IsTierFinalStage() && MapController.currentStage?.stageTimeline?.boss is OpenBonkMapEnemyData;
+			if (completesRun && portal.TryGetComponent<InteractablePortal>(out var exit)) exit.completesExternalRun = true;
+			portal.SetActive(true);
+			if (GameManager.Instance != null && GameManager.Instance.uiManager != null && GameManager.Instance.uiManager.objectiveArrow != null)
+				GameManager.Instance.uiManager.objectiveArrow.SetTarget(portal.transform, Vector3.up * 2f, 8f, 60f);
+		}
+		A_BossStateRestored?.Invoke(opensPortal);
+	}
+
+	public void RestoreCurseVisualIfNeeded()
+	{
+		if (GameManager.Instance != null && GameManager.Instance.bossCurses > 0 && bossCurseFx != null)
+			bossCurseFx.SetActive(true);
 	}
 
 	private bool CanSpawnPortal()

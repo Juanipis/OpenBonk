@@ -51,11 +51,30 @@ namespace Assets.Scripts.Managers
 
 		public bool stageBossIsDead { get; private set; }
 
+#if UNITY_IOS && !UNITY_EDITOR
+		private bool swarmShadowsDisabled;
+
+		private void DisableAllNonBossShadowsIOS()
+		{
+			if (swarmShadowsDisabled) return;
+			swarmShadowsDisabled = true;
+			foreach (var kv in enemies)
+			{
+				Enemy e = kv.Value;
+				if (e == null || e.renderer == null || e.IsBoss() || e.IsStageBoss()) continue;
+				e.renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+			}
+		}
+#endif
+
 		private void Awake()
 		{
 			if (Instance != null) { Destroy(gameObject); return; }
 			Instance = this;
 			Enemy.A_EnemyReleasedFromPool += RemoveEnemy;
+#if UNITY_IOS && !UNITY_EDITOR
+			SummonerController.A_FinalSwarmStarted += DisableAllNonBossShadowsIOS;
+#endif
 		}
 
 		private void Start()
@@ -72,6 +91,9 @@ namespace Assets.Scripts.Managers
 		{
 			if (Instance != this) return;
 			Enemy.A_EnemyReleasedFromPool -= RemoveEnemy;
+#if UNITY_IOS && !UNITY_EDITOR
+			SummonerController.A_FinalSwarmStarted -= DisableAllNonBossShadowsIOS;
+#endif
 			// Start may not have run when a scene is torn down during startup.
 			summonerController?.Cleanup();
 		}
@@ -100,6 +122,9 @@ namespace Assets.Scripts.Managers
 			if (!waveEnemies.ContainsKey(waveNumber)) waveEnemies.Add(waveNumber, 0);
 			waveEnemies[waveNumber]++;
 			numEnemies++;
+#if UNITY_IOS && !UNITY_EDITOR
+			if (!swarmShadowsDisabled && numEnemies > 180) DisableAllNonBossShadowsIOS();
+#endif
 			return enemy;
 		}
 

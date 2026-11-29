@@ -1,6 +1,8 @@
 #import <Foundation/Foundation.h>
 #import <GameController/GameController.h>
 #import <CoreHaptics/CoreHaptics.h>
+#import <QuartzCore/QuartzCore.h>
+#include <stdatomic.h>
 #include <string.h>
 #include <stdint.h>
 
@@ -112,18 +114,23 @@ static CHHapticEngine* gHapticEngine = nil;
 static id<CHHapticPatternPlayer> gActiveHapticPlayer = nil;
 static GCController* gHapticController = nil;
 static BOOL gUsingDeviceHaptics = NO;
-static BOOL gHapticEngineNeedsRestart = NO;
+static _Atomic bool gHapticEngineNeedsRestart = false;
+static double gActiveHapticUntil = 0.0;
+static float gActiveHapticIntensity = 0.0f;
+static double gLastHapticPlayTime = 0.0;
 
 static void ConfigureHapticHandlers(CHHapticEngine* engine) {
     if (@available(iOS 13.0, *)) {
         engine.playsHapticsOnly = YES;
         engine.autoShutdownEnabled = YES;
         engine.resetHandler = ^{
-            gHapticEngineNeedsRestart = YES;
+            atomic_store(&gHapticEngineNeedsRestart, true);
         };
         engine.stoppedHandler = ^(CHHapticEngineStoppedReason reason) {
-            (void)reason;
-            gHapticEngineNeedsRestart = YES;
+            // autoShutdownEnabled restarts automatically on idle timeout; only mark restart on real interruptions.
+            if (reason != CHHapticEngineStoppedReasonIdleTimeout) {
+                atomic_store(&gHapticEngineNeedsRestart, true);
+            }
         };
     }
 }
@@ -136,11 +143,10 @@ static void EnsureHapticEngine(GCController* controller) {
             : (gUsingDeviceHaptics && gHapticController == nil);
 
         if (gHapticEngine != nil && sameSource) {
-            if (gHapticEngineNeedsRestart) {
-                NSError* err = nil;
-                if ([gHapticEngine startAndReturnError:&err]) {
-                    gHapticEngineNeedsRestart = NO;
-                }
+            if (atomic_exchange(&gHapticEngineNeedsRestart, false)) {
+                [gHapticEngine startWithCompletionHandler:^(NSError* err) {
+                    if (err != nil) atomic_store(&gHapticEngineNeedsRestart, true);
+                }];
             }
             return;
         }
@@ -148,9 +154,10 @@ static void EnsureHapticEngine(GCController* controller) {
         if (gHapticEngine != nil) {
             [gHapticEngine stopWithCompletionHandler:nil];
             gHapticEngine = nil;
+            gActiveHapticPlayer = nil;
             gHapticController = nil;
             gUsingDeviceHaptics = NO;
-            gHapticEngineNeedsRestart = NO;
+            atomic_store(&gHapticEngineNeedsRestart, false);
         }
 
         NSError* err = nil;
@@ -166,7 +173,7 @@ static void EnsureHapticEngine(GCController* controller) {
             gHapticEngine = engine;
             gHapticController = wantController ? controller : nil;
             gUsingDeviceHaptics = !wantController;
-            gHapticEngineNeedsRestart = NO;
+            atomic_store(&gHapticEngineNeedsRestart, false);
         }
     }
 }
@@ -180,22 +187,31 @@ int32_t OpenBonkIOSController_HasHaptics(void) {
     return 0;
 }
 
-void OpenBonkIOSController_Shake(float intensity, float duration) {
+void OpenBonkIOSController_PlayHaptic(float intensity, float sharpness, float duration) {
     if (intensity <= 0.0f || duration <= 0.0f) return;
     if (@available(iOS 14.0, *)) {
+        if (intensity > 1.0f) intensity = 1.0f;
+        if (sharpness < 0.0f) sharpness = 0.0f;
+        if (sharpness > 1.0f) sharpness = 1.0f;
+        if (duration > 5.0f) duration = 5.0f;
+
+        double now = CACurrentMediaTime();
+        // Priority guard: do not let weak hits interrupt stronger active haptics (death, shrine, chest)
+        if (now < gActiveHapticUntil && intensity < gActiveHapticIntensity * 0.9f) return;
+        // Rate limit rapid weak/medium pulses during dense combat swarms (50ms window)
+        if (intensity < 0.65f && (now - gLastHapticPlayTime) < 0.05) return;
+
         GCController* controller = FindActiveExtendedController();
         EnsureHapticEngine(controller);
         if (gHapticEngine == nil) return;
-        if (intensity > 1.0f) intensity = 1.0f;
-        if (duration > 5.0f) duration = 5.0f;
+
         // Scale down slightly on the iPhone's internal Taptic Engine so hits feel crisp, not overpowering.
-        float effectiveIntensity = gUsingDeviceHaptics ? (intensity * 0.75f) : intensity;
+        float effectiveIntensity = gUsingDeviceHaptics ? (intensity * 0.78f) : intensity;
         CHHapticEventParameter* pIntensity = [[CHHapticEventParameter alloc] initWithParameterID:CHHapticEventParameterIDHapticIntensity value:effectiveIntensity];
-        CHHapticEventParameter* pSharpness = [[CHHapticEventParameter alloc] initWithParameterID:CHHapticEventParameterIDHapticSharpness value:0.5f];
-        CHHapticEvent* event = [[CHHapticEvent alloc] initWithEventType:CHHapticEventTypeHapticContinuous
-                                                             parameters:@[pIntensity, pSharpness]
-                                                           relativeTime:0
-                                                               duration:duration];
+        CHHapticEventParameter* pSharpness = [[CHHapticEventParameter alloc] initWithParameterID:CHHapticEventParameterIDHapticSharpness value:sharpness];
+        CHHapticEvent* event = (duration <= 0.1f)
+            ? [[CHHapticEvent alloc] initWithEventType:CHHapticEventTypeHapticTransient parameters:@[pIntensity, pSharpness] relativeTime:0]
+            : [[CHHapticEvent alloc] initWithEventType:CHHapticEventTypeHapticContinuous parameters:@[pIntensity, pSharpness] relativeTime:0 duration:duration];
         NSError* err = nil;
         CHHapticPattern* pattern = [[CHHapticPattern alloc] initWithEvents:@[event] parameters:@[] error:&err];
         if (pattern != nil) {
@@ -207,13 +223,22 @@ void OpenBonkIOSController_Shake(float intensity, float duration) {
             if (player != nil) {
                 gActiveHapticPlayer = player;
                 [player startAtTime:CHHapticTimeImmediate error:&err];
+                gLastHapticPlayTime = now;
+                gActiveHapticUntil = now + (double)duration;
+                gActiveHapticIntensity = intensity;
             }
         }
     }
 }
 
+void OpenBonkIOSController_Shake(float intensity, float duration) {
+    OpenBonkIOSController_PlayHaptic(intensity, 0.5f, duration);
+}
+
 void OpenBonkIOSController_StopShake(void) {
     if (@available(iOS 14.0, *)) {
+        gActiveHapticUntil = 0.0;
+        gActiveHapticIntensity = 0.0f;
         if (gActiveHapticPlayer != nil) {
             [gActiveHapticPlayer stopAtTime:CHHapticTimeImmediate error:nil];
             gActiveHapticPlayer = nil;

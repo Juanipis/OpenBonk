@@ -113,6 +113,14 @@ namespace Assets.Scripts.Inventory__Items__Pickups
 
 		private float damageCooldown;
 
+		private float graceEndTime;
+
+		private float graceDuration;
+
+		public float GraceTimeRemaining => Mathf.Max(0f, graceEndTime - MyTime.time);
+
+		public float GraceFraction => graceDuration > 0f ? Mathf.Clamp01(GraceTimeRemaining / graceDuration) : 0f;
+
 		public PlayerHealth(PlayerStatsNew playerStats)
 		{
 			maxIntervalsPerMinute = Mathf.RoundToInt(1f / Time.fixedDeltaTime) * 60;
@@ -490,6 +498,12 @@ namespace Assets.Scripts.Inventory__Items__Pickups
 		public void GrantGraceCooldown(float seconds)
 		{
 			damageCooldown = Mathf.Max(damageCooldown, seconds);
+			float newEnd = MyTime.time + seconds;
+			if (newEnd > graceEndTime)
+			{
+				graceEndTime = newEnd;
+				graceDuration = Mathf.Max(0.1f, seconds);
+			}
 		}
 
 		public bool IsDead()

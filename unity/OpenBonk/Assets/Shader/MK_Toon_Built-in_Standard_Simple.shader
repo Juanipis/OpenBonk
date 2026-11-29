@@ -119,6 +119,8 @@ Shader "MK/Toon/Built-in/Standard/Simple" {
 			#pragma multi_compile __ _MK_VERTEX_ANIMATION_NOISE
 			#pragma multi_compile_fwdbase
 			#pragma multi_compile_fog
+			#pragma multi_compile_instancing
+			#pragma instancing_options assumeuniformscaling
 			#include "UnityCG.cginc"
 			#include "Lighting.cginc"
 			#include "AutoLight.cginc"
@@ -128,20 +130,25 @@ Shader "MK/Toon/Built-in/Standard/Simple" {
 			float4 _IridescenceColor;
 			float _IridescenceSize, _IridescenceSmoothness;
 			float4 _AlbedoMap_ST;
-			float4 _AlbedoColor;
 			float _AlphaClipping, _AlphaCutoff;
-			float4 _RimColor;
 			float _Rim;
 			float _RimSize;
 			float _RimSmoothness;
 			float _LightThreshold, _DiffuseSmoothness, _SpecularSmoothness, _Smoothness, _SpecularIntensity, _IndirectFade;
 			float _Specular, _WrappedLighting, _ReceiveShadows;
-			float4 _GoochDarkColor, _GoochBrightColor, _SpecularColor;
-			struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; float3 normal : NORMAL; float4 color : COLOR; };
-			struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 worldNormal : TEXCOORD1; float3 worldPos : TEXCOORD2; SHADOW_COORDS(3) UNITY_FOG_COORDS(4) float4 color : COLOR; };
+			float4 _GoochDarkColor, _GoochBrightColor;
+			UNITY_INSTANCING_BUFFER_START(Props)
+				UNITY_DEFINE_INSTANCED_PROP(float4, _AlbedoColor)
+				UNITY_DEFINE_INSTANCED_PROP(float4, _SpecularColor)
+				UNITY_DEFINE_INSTANCED_PROP(float4, _RimColor)
+			UNITY_INSTANCING_BUFFER_END(Props)
+			struct appdata { float4 vertex : POSITION; float2 uv : TEXCOORD0; float3 normal : NORMAL; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+			struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 worldNormal : TEXCOORD1; float3 worldPos : TEXCOORD2; SHADOW_COORDS(3) UNITY_FOG_COORDS(4) float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
 			v2f vert(appdata v) {
 				v2f o;
+				UNITY_SETUP_INSTANCE_ID(v);
 				UNITY_INITIALIZE_OUTPUT(v2f, o);
+				UNITY_TRANSFER_INSTANCE_ID(v, o);
 				v.vertex = MKToonNoiseAnimateVertex(v.vertex, v.normal);
 				o.pos = UnityObjectToClipPos(v.vertex);
 				o.uv = TRANSFORM_TEX(v.uv, _AlbedoMap);
@@ -153,10 +160,14 @@ Shader "MK/Toon/Built-in/Standard/Simple" {
 				return o;
 			}
 			float4 frag(v2f i) : SV_Target {
+				UNITY_SETUP_INSTANCE_ID(i);
+				float4 instAlbedoColor = UNITY_ACCESS_INSTANCED_PROP(Props, _AlbedoColor);
+				float4 instSpecularColor = UNITY_ACCESS_INSTANCED_PROP(Props, _SpecularColor);
+				float4 instRimColor = UNITY_ACCESS_INSTANCED_PROP(Props, _RimColor);
 				#if defined(_MK_ALBEDO_MAP)
-					float4 albedo = tex2D(_AlbedoMap, i.uv) * _AlbedoColor;
+					float4 albedo = tex2D(_AlbedoMap, i.uv) * instAlbedoColor;
 				#else
-					float4 albedo = i.color * _AlbedoColor;
+					float4 albedo = i.color * instAlbedoColor;
 				#endif
 				if (_AlphaClipping > 0.5) clip(albedo.a - _AlphaCutoff + 0.000061);
 				float3 normal = normalize(i.worldNormal);
@@ -174,17 +185,17 @@ Shader "MK/Toon/Built-in/Standard/Simple" {
 				float highlight = pow(saturate(dot(normal, halfDir)), exp2(_Smoothness * 10.0 + 1.0));
 				float specWidth = fwidth(highlight) + _SpecularSmoothness * 0.5;
 				float spec = _Specular > 0.5 ? smoothstep(0.5 - specWidth, 0.5 + specWidth, highlight) : 0.0;
-				float3 direct = _LightColor0.rgb * diffuseColor * (albedo.rgb + 3.14159265 * _SpecularColor.rgb * _SpecularIntensity * spec);
+				float3 direct = _LightColor0.rgb * diffuseColor * (albedo.rgb + 3.14159265 * instSpecularColor.rgb * _SpecularIntensity * spec);
 				float luminance = dot(direct, float3(0.2126, 0.7152, 0.0722));
 				float indirectFactor = lerp(luminance, 1.0, _IndirectFade);
 				float3 ambient = max(ShadeSH9(float4(normal, 1.0)), 0.0) * albedo.rgb;
 				albedo.rgb = direct + ambient * indirectFactor;
-				if (_Rim > 0.5 && _RimColor.a > 0) {
+				if (_Rim > 0.5 && instRimColor.a > 0) {
 					float facing = saturate(dot(normal, viewDir));
 					float rim = pow(1.0 - facing, _RimSize);
 					float width = fwidth(rim) + _RimSmoothness * 0.5;
-					float strength = smoothstep(0.5 - width, 0.5 + width, rim) * _RimColor.a;
-					albedo.rgb = lerp(albedo.rgb, _RimColor.rgb, strength);
+					float strength = smoothstep(0.5 - width, 0.5 + width, rim) * instRimColor.a;
+					albedo.rgb = lerp(albedo.rgb, instRimColor.rgb, strength);
 				}
 				#if defined(_MK_IRIDESCENCE_DEFAULT)
 				float iridescence = pow(saturate(1.0 - dot(normal, viewDir)), _IridescenceSize);
@@ -209,15 +220,23 @@ Shader "MK/Toon/Built-in/Standard/Simple" {
 			#pragma multi_compile_shadowcaster
 			#pragma multi_compile __ _MK_ALBEDO_MAP
 			#pragma multi_compile __ _MK_VERTEX_ANIMATION_NOISE
+			#pragma multi_compile_instancing
+			#pragma instancing_options assumeuniformscaling
 			#include "UnityCG.cginc"
 			#include "MKToonNoiseAnimation.cginc"
 			sampler2D _AlbedoMap;
-			float4 _AlbedoMap_ST, _AlbedoColor;
+			float4 _AlbedoMap_ST;
 			float _AlphaClipping, _AlphaCutoff;
-			struct shadowInput { float4 vertex : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; float4 color : COLOR; };
-			struct shadowOutput { V2F_SHADOW_CASTER; float2 uv : TEXCOORD1; float4 color : COLOR; };
+			UNITY_INSTANCING_BUFFER_START(Props)
+				UNITY_DEFINE_INSTANCED_PROP(float4, _AlbedoColor)
+			UNITY_INSTANCING_BUFFER_END(Props)
+			struct shadowInput { float4 vertex : POSITION; float3 normal : NORMAL; float2 uv : TEXCOORD0; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
+			struct shadowOutput { V2F_SHADOW_CASTER; float2 uv : TEXCOORD1; float4 color : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
 			shadowOutput vertShadow(shadowInput v) {
 				shadowOutput o;
+				UNITY_SETUP_INSTANCE_ID(v);
+				UNITY_INITIALIZE_OUTPUT(shadowOutput, o);
+				UNITY_TRANSFER_INSTANCE_ID(v, o);
 				v.vertex = MKToonNoiseAnimateVertex(v.vertex, v.normal);
 				TRANSFER_SHADOW_CASTER_NORMALOFFSET(o)
 				o.uv = TRANSFORM_TEX(v.uv, _AlbedoMap);
@@ -225,10 +244,12 @@ Shader "MK/Toon/Built-in/Standard/Simple" {
 				return o;
 			}
 			float4 fragShadow(shadowOutput i) : SV_Target {
+				UNITY_SETUP_INSTANCE_ID(i);
+				float4 instAlbedoColor = UNITY_ACCESS_INSTANCED_PROP(Props, _AlbedoColor);
 				#if defined(_MK_ALBEDO_MAP)
-					if (_AlphaClipping > 0.5) clip(tex2D(_AlbedoMap, i.uv).a * _AlbedoColor.a - _AlphaCutoff + 0.000061);
+					if (_AlphaClipping > 0.5) clip(tex2D(_AlbedoMap, i.uv).a * instAlbedoColor.a - _AlphaCutoff + 0.000061);
 				#else
-					if (_AlphaClipping > 0.5) clip(i.color.a * _AlbedoColor.a - _AlphaCutoff + 0.000061);
+					if (_AlphaClipping > 0.5) clip(i.color.a * instAlbedoColor.a - _AlphaCutoff + 0.000061);
 				#endif
 				SHADOW_CASTER_FRAGMENT(i)
 			}

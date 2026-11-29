@@ -37,7 +37,10 @@ public class ControllerShaker : MonoBehaviour
 #if UNITY_EDITOR
 		if (TestShake != null) { TestShake(motor, intensity, duration); return; }
 #endif
-#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+#if UNITY_IOS && !UNITY_EDITOR
+		float sharpness = motor == 1 ? 0.20f : (motor == 2 ? 0.80f : 0.50f);
+		AndroidControllerVibration.Shake(intensity * GetGlobalIntensity(), duration, sharpness);
+#elif UNITY_ANDROID && !UNITY_EDITOR
 		AndroidControllerVibration.Shake(intensity * GetGlobalIntensity(), duration);
 #else
 		var player = MyInputManager.GetPlayer();

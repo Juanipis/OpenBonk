@@ -5,7 +5,9 @@ using System.IO;
 using Assets.Scripts.Actors.Player;
 using Assets.Scripts.Game.Other;
 using Assets.Scripts.Inventory__Items__Pickups;
+using Assets.Scripts.Inventory__Items__Pickups.Chests;
 using Assets.Scripts.Inventory__Items__Pickups.GoldAndMoney;
+using Assets.Scripts.Inventory__Items__Pickups.Interactables;
 using Assets.Scripts.Inventory__Items__Pickups.Items;
 using Assets.Scripts.Inventory__Items__Pickups.Items.ItemImplementations;
 using Assets.Scripts.Inventory__Items__Pickups.Stats;
@@ -61,9 +63,17 @@ public class IOSRunSaveItem
 }
 
 [Serializable]
+public class IOSRunSaveConsumed
+{
+	public string type;
+	public int qx;
+	public int qz;
+}
+
+[Serializable]
 public class IOSRunSaveData
 {
-	public int version = 3;
+	public int version = 4;
 	public string savedAtUtc;
 	public int character;
 	public int map;
@@ -73,6 +83,8 @@ public class IOSRunSaveData
 	public int musicTrackIndex = -1;
 	public string challengeName;
 	public int bossCurses;
+	public int bossState; // 0=intact, 1=spotted, 2=fighting, 3=defeated
+	public bool bossPortalOpened;
 	public float runTimer;
 	public float difficultyTimer;
 	public float stageTimer;
@@ -84,6 +96,12 @@ public class IOSRunSaveData
 	public int mapSeed;
 	public bool hasTileSeed;
 	public int tileSeed;
+	public bool hasGenCounts;
+	public int genChestCount;
+	public int genBeaconExtra;
+	public int genPumpkinSmall;
+	public int genPumpkinBig;
+	public int layoutFingerprint;
 	public bool hasPlayerTransform;
 	public float playerPosX;
 	public float playerPosY;
@@ -107,17 +125,17 @@ public class IOSRunSaveData
 	public List<IOSRunSaveTome> tomes = new List<IOSRunSaveTome>();
 	public List<IOSRunSaveItem> items = new List<IOSRunSaveItem>();
 	public List<IOSRunSaveStatMod> permanentStats = new List<IOSRunSaveStatMod>();
+	public List<IOSRunSaveConsumed> consumedInteractables = new List<IOSRunSaveConsumed>();
 	public List<int> banishedItems = new List<int>();
 	public Dictionary<int, int> pickedUpItems = new Dictionary<int, int>();
 	public Dictionary<string, float> runStats = new Dictionary<string, float>();
 }
 
 /// <summary>
-/// Mobile-friendly mid-run Save & Resume + return-to-run Slow-Motion & Grace Period for iOS.
-/// Checkpoints run state (including map/tile seed and exact player position) only in safe
-/// gameplay states, restores timers/run-unlockables/inventory order-independently across Awake
-/// and Start, and applies slow-motion + invulnerability grace whenever returning from iOS
-/// backgrounding, controller disconnect, or a resumed saved run.
+/// Mobile-friendly mid-run Save & Resume + return-to-run invulnerability grace for iOS.
+/// Checkpoints run state (including deterministic map/tile seeds, generation counts, consumed
+/// interactables, boss/portal state, and exact player transform) in safe gameplay states,
+/// exposes a native Continue button + info subtitle in MainMenu, and restores state cleanly.
 /// </summary>
 public sealed class IOSRunSaveManager : MonoBehaviour
 {
@@ -128,9 +146,20 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 	private static bool pendingMapSeedRestore;
 	private static bool pendingTileSeedRestore;
 	private static bool pendingPlayerTransformRestore;
+	private static bool pendingWorldStateRestore;
 	private static GameObject continueButtonObj;
+	private static TextMeshProUGUI continueLabelTmp;
+	private static TextMeshProUGUI continueSubtitleTmp;
 	private static float lastSaveRealtime = -999f;
 	private float nextAutoSaveTime;
+
+	// Stage-local deterministic map state (cleared on new stage unless resuming)
+	private static readonly List<IOSRunSaveConsumed> stageConsumed = new List<IOSRunSaveConsumed>();
+	private static int currentGenChestCount = -1;
+	private static int currentGenBeaconExtra;
+	private static int currentGenPumpkinSmall;
+	private static int currentGenPumpkinBig;
+	private static int currentLayoutFingerprint;
 
 	public static bool HasPendingResume => pendingPlayerRestore || pendingTimersRestore;
 	public static bool HasActiveSceneResume => activeSceneResumeData != null;
@@ -155,6 +184,9 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		SceneManager.sceneLoaded += OnSceneLoaded;
 		PlayerHealth.A_Died += OnPlayerDied;
 		GameManager.A_GameOver += OnGameOver;
+		MapGenerationController.A_PreGeneration += OnPreMapGeneration;
+		MapGenerationController.A_GenerationComplete += OnMapGenerationComplete;
+		DetectInteractables.A_Interacted += OnInteractableUsed;
 	}
 
 	private void OnDisable()
@@ -162,6 +194,9 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		SceneManager.sceneLoaded -= OnSceneLoaded;
 		PlayerHealth.A_Died -= OnPlayerDied;
 		GameManager.A_GameOver -= OnGameOver;
+		MapGenerationController.A_PreGeneration -= OnPreMapGeneration;
+		MapGenerationController.A_GenerationComplete -= OnMapGenerationComplete;
+		DetectInteractables.A_Interacted -= OnInteractableUsed;
 	}
 
 	private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -172,10 +207,11 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		{
 			ResetResumeState();
 			continueButtonObj = null;
+			continueLabelTmp = null;
+			continueSubtitleTmp = null;
 		}
 		else if (scene.name == "GeneratedMap" || scene.name == "FinalBossMap")
 		{
-			// If we entered a normal next stage (not a resume), make sure stale resume data is cleared.
 			if (!pendingPlayerRestore && !pendingTimersRestore)
 				ResetResumeState();
 			nextAutoSaveTime = Time.realtimeSinceStartup + 35f;
@@ -190,7 +226,213 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		pendingMapSeedRestore = false;
 		pendingTileSeedRestore = false;
 		pendingPlayerTransformRestore = false;
+		pendingWorldStateRestore = false;
 		IsRestoringRun = false;
+	}
+
+	private void OnPreMapGeneration()
+	{
+		currentLayoutFingerprint = 0;
+		if (!HasActiveSceneResume)
+		{
+			stageConsumed.Clear();
+			currentGenChestCount = -1;
+			currentGenBeaconExtra = 0;
+			currentGenPumpkinSmall = 0;
+			currentGenPumpkinBig = 0;
+		}
+	}
+
+	private void OnMapGenerationComplete()
+	{
+		// Wait 1 frame so all spawned interactables run Start() and register with InteractablesStatus
+		// before computing layout fingerprint or restoring consumed interactables & boss state.
+		StartCoroutine(FinalizeGeneratedMapAfterStart());
+	}
+
+	private IEnumerator FinalizeGeneratedMapAfterStart()
+	{
+		yield return null;
+		currentLayoutFingerprint = ComputeLayoutFingerprint();
+		if (pendingWorldStateRestore && activeSceneResumeData != null)
+		{
+			pendingWorldStateRestore = false;
+			ApplyWorldStateFromResume(activeSceneResumeData);
+		}
+	}
+
+	private static int ComputeLayoutFingerprint()
+	{
+		var chests = FindObjectsByType<InteractableChest>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+		if (chests == null || chests.Length == 0) return 0;
+		var coords = new List<long>(chests.Length);
+		for (int i = 0; i < chests.Length; i++)
+		{
+			if (chests[i] == null || chests[i].isInCrypt) continue;
+			Vector3 p = chests[i].transform.position;
+			int qx = Mathf.RoundToInt(p.x * 2f);
+			int qz = Mathf.RoundToInt(p.z * 2f);
+			coords.Add(((long)qx << 32) ^ (uint)qz);
+		}
+		coords.Sort();
+		unchecked
+		{
+			int hash = 17;
+			hash = hash * 31 + coords.Count;
+			int limit = Mathf.Min(10, coords.Count);
+			for (int i = 0; i < limit; i++)
+			{
+				hash = hash * 31 + (int)(coords[i] >> 32);
+				hash = hash * 31 + (int)coords[i];
+			}
+			return hash == 0 ? 1 : hash;
+		}
+	}
+
+	private void OnInteractableUsed(BaseInteractable interactable, bool success)
+	{
+		if (!success || interactable == null) return;
+		if (interactable is InteractableChest || interactable is ChargeShrine || interactable is InteractableBossSpawner) return;
+		if (interactable is InteractableShrineCursed || interactable is InteractableShrineGreed ||
+			interactable is InteractableShrineMagnet || interactable is InteractableShrineMoai ||
+			interactable is InteractableShrineBalance)
+		{
+			RecordConsumedInteractable(interactable);
+		}
+	}
+
+	public static void RecordConsumedInteractable(BaseInteractable interactable)
+	{
+		if (interactable == null || IsRestoringRun) return;
+		if (GameManager.Instance != null && GameManager.Instance.isCrypt) return;
+		string typeKey = interactable.GetType().Name;
+		Vector3 p = interactable.transform.position;
+		int qx = Mathf.RoundToInt(p.x * 2f);
+		int qz = Mathf.RoundToInt(p.z * 2f);
+		for (int i = 0; i < stageConsumed.Count; i++)
+		{
+			var e = stageConsumed[i];
+			if (e.type == typeKey && Mathf.Abs(e.qx - qx) <= 1 && Mathf.Abs(e.qz - qz) <= 1) return;
+		}
+		stageConsumed.Add(new IOSRunSaveConsumed { type = typeKey, qx = qx, qz = qz });
+	}
+
+	private static void ApplyWorldStateFromResume(IOSRunSaveData data)
+	{
+		try
+		{
+			// 1. Restore consumed interactables only if layout fingerprint matches (safety net).
+			bool fingerprintMatches = data.layoutFingerprint != 0 && currentLayoutFingerprint == data.layoutFingerprint;
+			stageConsumed.Clear();
+			if (data.consumedInteractables != null && data.consumedInteractables.Count > 0)
+			{
+				if (fingerprintMatches)
+				{
+					var all = FindObjectsByType<BaseInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+					var usedIndices = new HashSet<int>();
+					int restoredCount = 0;
+					foreach (var entry in data.consumedInteractables)
+					{
+						if (entry == null || string.IsNullOrEmpty(entry.type)) continue;
+						float targetX = entry.qx * 0.5f;
+						float targetZ = entry.qz * 0.5f;
+						int bestIdx = -1;
+						float bestSqr = 1.5625f; // <= 1.25m tolerance
+						for (int i = 0; i < all.Length; i++)
+						{
+							if (usedIndices.Contains(i)) continue;
+							var cand = all[i];
+							if (cand == null || cand.GetType().Name != entry.type) continue;
+							Vector3 cp = cand.transform.position;
+							float dx = cp.x - targetX;
+							float dz = cp.z - targetZ;
+							float sqr = dx * dx + dz * dz;
+							if (sqr < bestSqr) { bestSqr = sqr; bestIdx = i; }
+						}
+						if (bestIdx >= 0)
+						{
+							usedIndices.Add(bestIdx);
+							var target = all[bestIdx];
+							string dbgName = target.GetDebugName();
+							target.RestoreConsumed();
+							if (!string.IsNullOrEmpty(dbgName)) InteractablesStatus.MarkRestoredUsed(dbgName);
+							stageConsumed.Add(new IOSRunSaveConsumed { type = entry.type, qx = entry.qx, qz = entry.qz });
+							restoredCount++;
+						}
+					}
+					Debug.Log($"IOSRunSaveManager: restored {restoredCount}/{data.consumedInteractables.Count} consumed interactables (fp={currentLayoutFingerprint})");
+				}
+				else
+				{
+					Debug.LogWarning($"IOSRunSaveManager: layout fingerprint mismatch (saved={data.layoutFingerprint}, current={currentLayoutFingerprint}); skipping consumed removal safely.");
+				}
+			}
+
+			// 2. Restore boss spawner & minimap arrow state without triggering global A_BossDefeated.
+			var spawner = FindAnyObjectByType<InteractableBossSpawner>();
+			if (spawner != null)
+			{
+				if (data.bossState >= 3)
+				{
+					spawner.RestoreDefeated(data.bossPortalOpened);
+				}
+				else
+				{
+					spawner.RestoreCurseVisualIfNeeded();
+					if (data.bossState >= 1)
+						MyPlayer.Instance?.minimapCameraScript?.RestoreBossSpotted();
+				}
+			}
+			else if (data.bossState == 1 || data.bossState == 2)
+			{
+				MyPlayer.Instance?.minimapCameraScript?.RestoreBossSpotted();
+			}
+		}
+		catch (Exception e)
+		{
+			Debug.LogWarning("IOSRunSaveManager: failed applying world state: " + e.Message);
+		}
+	}
+
+	public static void RecordGenerationChestCount(int count) => currentGenChestCount = count;
+	public static void RecordGenerationBeaconExtra(int extra) => currentGenBeaconExtra = extra;
+	public static void RecordGenerationPumpkinExtra(bool isSmall, int extra)
+	{
+		if (isSmall) currentGenPumpkinSmall = extra;
+		else currentGenPumpkinBig = extra;
+	}
+
+	public static bool TryGetResumedChestCount(out int count)
+	{
+		if (activeSceneResumeData != null && activeSceneResumeData.hasGenCounts && activeSceneResumeData.genChestCount >= 0)
+		{
+			count = activeSceneResumeData.genChestCount;
+			return true;
+		}
+		count = 0;
+		return false;
+	}
+
+	public static bool TryGetResumedBeaconExtraShrines(out int extra)
+	{
+		if (activeSceneResumeData != null && activeSceneResumeData.hasGenCounts)
+		{
+			extra = activeSceneResumeData.genBeaconExtra;
+			return true;
+		}
+		extra = 0;
+		return false;
+	}
+
+	public static bool TryGetResumedPumpkinExtra(bool isSmall, out int extra)
+	{
+		if (activeSceneResumeData != null && activeSceneResumeData.hasGenCounts)
+		{
+			extra = isSmall ? activeSceneResumeData.genPumpkinSmall : activeSceneResumeData.genPumpkinBig;
+			return true;
+		}
+		extra = 0;
+		return false;
 	}
 
 	private void OnPlayerDied()
@@ -235,6 +477,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 	public static void ClearSavedRun()
 	{
 		ResetResumeState();
+		stageConsumed.Clear();
 #if UNITY_IOS && !UNITY_EDITOR
 		try
 		{
@@ -351,6 +594,20 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 					demonicBloodStacks = blood.GetStacks();
 			}
 
+			int bossState = 0;
+			bool bossPortalOpened = false;
+			var spawner = FindAnyObjectByType<InteractableBossSpawner>();
+			if (spawner != null)
+			{
+				if (spawner.IsBossDefeated) { bossState = 3; bossPortalOpened = spawner.IsPortalOpened; }
+				else if (spawner.IsBossFighting) bossState = 2;
+				else if (player.minimapCameraScript != null && player.minimapCameraScript.IsBossSpotted) bossState = 1;
+			}
+			else if (player.minimapCameraScript != null && player.minimapCameraScript.IsBossSpotted)
+			{
+				bossState = 1;
+			}
+
 			Vector3 feetPos = player.GetFeetPosition();
 			Vector3 lookDir = player.playerInput != null
 				? Quaternion.Euler(0f, player.playerInput.cameraRotation.y, 0f) * Vector3.forward
@@ -361,7 +618,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 
 			var data = new IOSRunSaveData
 			{
-				version = 3,
+				version = 4,
 				savedAtUtc = DateTime.UtcNow.ToString("o"),
 				character = (int)player.character,
 				map = (int)MapController.currentMap.eMap,
@@ -371,6 +628,8 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 				musicTrackIndex = MapController.runConfig.musicTrackIndex,
 				challengeName = MapController.runConfig.challenge != null ? MapController.runConfig.challenge.name : null,
 				bossCurses = gm.bossCurses,
+				bossState = bossState,
+				bossPortalOpened = bossPortalOpened,
 				runTimer = MyTime.runTimer,
 				difficultyTimer = MyTime.difficultyTimer,
 				stageTimer = MyTime.stageTimer,
@@ -382,6 +641,12 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 				mapSeed = MapGenerationController.mapSeed,
 				hasTileSeed = true,
 				tileSeed = ProceduralTileGeneration.LastTileSeed,
+				hasGenCounts = currentGenChestCount >= 0,
+				genChestCount = currentGenChestCount,
+				genBeaconExtra = currentGenBeaconExtra,
+				genPumpkinSmall = currentGenPumpkinSmall,
+				genPumpkinBig = currentGenPumpkinBig,
+				layoutFingerprint = currentLayoutFingerprint,
 				hasPlayerTransform = !MapController.IsFinalBossStage(),
 				playerPosX = feetPos.x,
 				playerPosY = feetPos.y,
@@ -405,6 +670,9 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 				pickedUpItems = RunUnlockables.ExportPickedUpCounts(),
 				runStats = RunStats.ExportStats()
 			};
+
+			for (int i = 0; i < stageConsumed.Count; i++)
+				data.consumedInteractables.Add(stageConsumed[i]);
 
 			if (inv.weaponInventory != null)
 			{
@@ -508,7 +776,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 				if (File.Exists(tmp)) File.Delete(tmp);
 			}
 			lastSaveRealtime = now;
-			Debug.Log($"IOSRunSaveManager: saved run ({reason}) char={(ECharacter)data.character} map={(EMap)data.map} stage={data.stageIndex + 1} stageT={data.stageTimer:F1}s seed={data.mapSeed}/{data.tileSeed} pos=({feetPos.x:F1},{feetPos.y:F1},{feetPos.z:F1}) lvl={data.level}");
+			Debug.Log($"IOSRunSaveManager: saved run ({reason}) char={(ECharacter)data.character} map={(EMap)data.map} stage={data.stageIndex + 1} stageT={data.stageTimer:F1}s boss={bossState} consumed={data.consumedInteractables.Count} fp={data.layoutFingerprint}");
 			return true;
 		}
 		catch (Exception e)
@@ -554,11 +822,43 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		}
 	}
 
+	private static string BuildContinueSubtitle(IOSRunSaveData data, bool es)
+	{
+		if (data == null) return string.Empty;
+		string charName = ((ECharacter)data.character).ToString();
+		if (DataManager.Instance != null)
+		{
+			var charData = DataManager.Instance.GetCharacterData((ECharacter)data.character);
+			if (charData != null)
+			{
+				string localizedChar = charData.GetName();
+				if (!string.IsNullOrEmpty(localizedChar)) charName = localizedChar;
+			}
+		}
+
+		string mapName = ((EMap)data.map).ToString();
+		if (DataManager.Instance != null && DataManager.Instance.maps != null)
+		{
+			var mapData = DataManager.Instance.maps.Find(m => m != null && m.eMap == (EMap)data.map);
+			if (mapData != null)
+			{
+				string localizedMap = mapData.GetName();
+				if (!string.IsNullOrEmpty(localizedMap)) mapName = localizedMap;
+			}
+		}
+
+		int mins = Mathf.FloorToInt(Mathf.Max(0f, data.runTimer) / 60f);
+		int secs = Mathf.FloorToInt(Mathf.Max(0f, data.runTimer) % 60f);
+		string lvlPrefix = es ? "Nv." : "Lv.";
+		return $"{charName} · {mapName} · {lvlPrefix} {Mathf.Max(1, data.level)} · {mins:00}:{secs:00}";
+	}
+
 	public static void RefreshContinueButton(MainMenu menu)
 	{
 #if UNITY_IOS && !UNITY_EDITOR
 		if (menu == null || menu.btnPlay == null) return;
-		bool hasSave = HasSavedRun();
+		var savedData = HasSavedRun() ? LoadSavedRun() : null;
+		bool hasSave = savedData != null;
 		Window menuWindow = menu.tabMenu != null ? menu.tabMenu.GetComponent<Window>() : null;
 
 		if (!hasSave)
@@ -605,23 +905,59 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 			{
 				normalBtn.background.color = new Color(0.22f, 0.52f, 0.36f, 1f);
 			}
+
+			var initWrapper = continueButtonObj.GetComponent<ButtonTextWrapper>();
+			continueLabelTmp = initWrapper != null && initWrapper.t_text != null
+				? initWrapper.t_text
+				: continueButtonObj.GetComponentInChildren<TextMeshProUGUI>(true);
+
+			// Create a non-layout subtitle anchored to the right of Continue (does not affect ButtonTextWrapper or VerticalLayoutGroup)
+			if (continueLabelTmp != null)
+			{
+				var subGo = new GameObject("ContinueSubtitle", typeof(RectTransform), typeof(LayoutElement));
+				subGo.transform.SetParent(continueButtonObj.transform, false);
+				var le = subGo.GetComponent<LayoutElement>();
+				le.ignoreLayout = true;
+				var subRt = (RectTransform)subGo.transform;
+				subRt.anchorMin = new Vector2(1f, 0.5f);
+				subRt.anchorMax = new Vector2(1f, 0.5f);
+				subRt.pivot = new Vector2(0f, 0.5f);
+				subRt.anchoredPosition = new Vector2(20f, 0f);
+				subRt.sizeDelta = new Vector2(560f, 44f);
+				continueSubtitleTmp = subGo.AddComponent<TextMeshProUGUI>();
+				continueSubtitleTmp.font = continueLabelTmp.font;
+				continueSubtitleTmp.fontSharedMaterial = continueLabelTmp.fontSharedMaterial;
+				continueSubtitleTmp.fontSize = 24f;
+				continueSubtitleTmp.alignment = TextAlignmentOptions.MidlineLeft;
+				continueSubtitleTmp.enableWordWrapping = false;
+				continueSubtitleTmp.color = new Color(0.92f, 0.97f, 0.92f, 0.88f);
+				continueSubtitleTmp.raycastTarget = false;
+			}
 		}
 
 		continueButtonObj.SetActive(true);
 
-		string label = IsSpanishLocale() ? "Continuar" : "Continue";
-		var tmp = continueButtonObj.GetComponentInChildren<TextMeshProUGUI>(true);
-		if (tmp != null)
+		bool es = IsSpanishLocale();
+		string label = es ? "Continuar" : "Continue";
+		if (continueLabelTmp != null)
 		{
-			tmp.text = label;
-			tmp.ForceMeshUpdate();
-			Vector2 pref = tmp.GetPreferredValues(label);
-			RectTransform tr = tmp.rectTransform;
+			continueLabelTmp.text = label;
+			continueLabelTmp.ForceMeshUpdate();
+			Vector2 pref = continueLabelTmp.GetPreferredValues(label);
+			RectTransform tr = continueLabelTmp.rectTransform;
 			if (pref.x > tr.sizeDelta.x)
 				tr.sizeDelta = new Vector2(Mathf.Ceil(pref.x + 8f), tr.sizeDelta.y);
 		}
 		var wrapper = continueButtonObj.GetComponent<ButtonTextWrapper>();
 		if (wrapper != null) wrapper.Refresh();
+
+		if (continueSubtitleTmp != null)
+		{
+			string sub = BuildContinueSubtitle(savedData, es);
+			continueSubtitleTmp.text = sub;
+			Vector2 subPref = continueSubtitleTmp.GetPreferredValues(sub);
+			continueSubtitleTmp.rectTransform.sizeDelta = new Vector2(Mathf.Ceil(subPref.x + 12f), 44f);
+		}
 
 		if (menu.btnPlay.transform.parent != null)
 			UiUtility.RebuildUi(menu.btnPlay.transform.parent);
@@ -686,18 +1022,19 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 
 		// Arm independent restore flags so Awake/Start order differences between tiled
 		// maps (MapGenerationController.Awake -> Spawn) and procedural maps (yield -> Start)
-		// can never wipe timers or skip RunUnlockables/inventory restoration.
+		// can never wipe timers or skip RunUnlockables/inventory/world restoration.
 		activeSceneResumeData = data;
 		pendingPlayerRestore = true;
 		pendingTimersRestore = true;
 		pendingMapSeedRestore = data.hasMapSeed;
 		pendingTileSeedRestore = data.hasTileSeed;
 		pendingPlayerTransformRestore = data.hasPlayerTransform;
+		pendingWorldStateRestore = !data.isFinalBossStage;
 
 		MapController.PrepareResumedRun(runConfig, data.stageIndex, data.isFinalBossStage, null);
 
 		string sceneName = data.isFinalBossStage ? "FinalBossMap" : "GeneratedMap";
-		Debug.Log($"IOSRunSaveManager: resuming saved run into {sceneName} (stage={data.stageIndex + 1}, stageT={data.stageTimer:F1}s, lvl={data.level}, seed={data.mapSeed}/{data.tileSeed})");
+		Debug.Log($"IOSRunSaveManager: resuming saved run into {sceneName} (stage={data.stageIndex + 1}, stageT={data.stageTimer:F1}s, lvl={data.level}, seed={data.mapSeed}/{data.tileSeed}, boss={data.bossState})");
 		if (TransitionUI.Instance != null) TransitionUI.Instance.StartLoadingMap(sceneName);
 		else SceneManager.LoadScene(sceneName);
 	}

@@ -25,14 +25,28 @@ public class RandomObjectPlacer : MonoBehaviour
 
 	public void GenerateInteractables(MapData mapData, bool requireValidGround = false)
 	{
-		if (MapController.HasPlayerInventory() && MapController.GetPlayerInventory(null).itemInventory.GetItem(EItem.Beacon) is ItemBeacon beacon)
-			chargeShrineSpawns.amount += beacon.GetExtraShrines();
-		RandomMapObject[] objects = mapData.randomObjectsOverride.Length == 0 ? randomObjects : mapData.randomObjectsOverride;
-		RandomObjectSpawner(chargeShrineSpawns, mapData.numShrinesPotsAndOtherMultiplier, requireValidGround: requireValidGround);
-		RandomObjectSpawner(greedShrineSpawns, mapData.numShrinesPotsAndOtherMultiplier, requireValidGround: requireValidGround);
-		var external = mapData as OpenBonkExternalMapData;
-		foreach (var obj in objects)
-			RandomObjectSpawner(obj, mapData.numShrinesPotsAndOtherMultiplier, external, requireValidGround);
+		int extraShrines = 0;
+		if (IOSRunSaveManager.TryGetResumedBeaconExtraShrines(out int savedExtraShrines))
+			extraShrines = savedExtraShrines;
+		else if (MapController.HasPlayerInventory() && MapController.GetPlayerInventory(null).itemInventory.GetItem(EItem.Beacon) is ItemBeacon beacon)
+			extraShrines = beacon.GetExtraShrines();
+		IOSRunSaveManager.RecordGenerationBeaconExtra(extraShrines);
+
+		int originalShrineAmount = chargeShrineSpawns.amount;
+		chargeShrineSpawns.amount += extraShrines;
+		try
+		{
+			RandomMapObject[] objects = mapData.randomObjectsOverride.Length == 0 ? randomObjects : mapData.randomObjectsOverride;
+			RandomObjectSpawner(chargeShrineSpawns, mapData.numShrinesPotsAndOtherMultiplier, requireValidGround: requireValidGround);
+			RandomObjectSpawner(greedShrineSpawns, mapData.numShrinesPotsAndOtherMultiplier, requireValidGround: requireValidGround);
+			var external = mapData as OpenBonkExternalMapData;
+			foreach (var obj in objects)
+				RandomObjectSpawner(obj, mapData.numShrinesPotsAndOtherMultiplier, external, requireValidGround);
+		}
+		finally
+		{
+			chargeShrineSpawns.amount = originalShrineAmount;
+		}
 	}
 
 	public void Generate(RandomMapObject[] objects, float amountMultiplier, bool requireValidGround = false)
@@ -47,10 +61,19 @@ public class RandomObjectPlacer : MonoBehaviour
 		if (SaveManager.Instance.config.cfGameSettings.enable_silver_pots == 0 &&
 			(prefabName == "PotSmallSilver" || prefabName == "PotBigSilver")) return;
 		int extra = 0;
-		if (MapController.HasPlayerInventory() && MapController.GetPlayerInventory(null).itemInventory.GetItem(EItem.Pumpkin) is ItemPumpkin pumpkin)
+		if (prefabName == "PotSmall")
 		{
-			if (prefabName == "PotSmall") extra += pumpkin.GetExtraPotsSmall();
-			if (prefabName == "PotBig") extra += pumpkin.GetExtraPotsBig();
+			if (IOSRunSaveManager.TryGetResumedPumpkinExtra(true, out int savedSmall)) extra = savedSmall;
+			else if (MapController.HasPlayerInventory() && MapController.GetPlayerInventory(null).itemInventory.GetItem(EItem.Pumpkin) is ItemPumpkin pumpkinS)
+				extra = pumpkinS.GetExtraPotsSmall();
+			IOSRunSaveManager.RecordGenerationPumpkinExtra(true, extra);
+		}
+		else if (prefabName == "PotBig")
+		{
+			if (IOSRunSaveManager.TryGetResumedPumpkinExtra(false, out int savedBig)) extra = savedBig;
+			else if (MapController.HasPlayerInventory() && MapController.GetPlayerInventory(null).itemInventory.GetItem(EItem.Pumpkin) is ItemPumpkin pumpkinB)
+				extra = pumpkinB.GetExtraPotsBig();
+			IOSRunSaveManager.RecordGenerationPumpkinExtra(false, extra);
 		}
 		int count = Mathf.RoundToInt(randomObject.GetAmount() * amountMultiplier) + extra;
 		var staticObjects = new List<GameObject>();

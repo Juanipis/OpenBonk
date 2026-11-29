@@ -112,6 +112,11 @@ public static class InteractablesStatus
 		A_InteractableUsed?.Invoke(name);
 	}
 
+	public static void MarkRestoredUsed(string name)
+	{
+		MarkUsed(name);
+	}
+
 	public static void PrintAll()
 	{
 	}

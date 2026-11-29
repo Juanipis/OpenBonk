@@ -7,6 +7,7 @@
     <type fullname="IOSRunSaveTome" preserve="all"/>
     <type fullname="IOSRunSaveItem" preserve="all"/>
     <type fullname="IOSRunSaveStatMod" preserve="all"/>
+    <type fullname="IOSRunSaveConsumed" preserve="all"/>
     <type fullname="Assets.Scripts.Saves___Serialization.*" preserve="all"/>
     <type fullname="Assets.Scripts.Settings___Saves.*" preserve="all"/>
   </assembly>

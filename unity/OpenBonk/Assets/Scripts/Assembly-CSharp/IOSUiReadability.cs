@@ -1,8 +1,10 @@
 #if UNITY_IOS && !UNITY_EDITOR
 using System.Collections.Generic;
+using Assets.Scripts.Actors.Player;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 /// <summary>
 /// Keeps iOS UI rendering at native Retina resolution while scaling 3D gameplay rendering
@@ -25,6 +27,9 @@ internal sealed class IOSUiReadability : MonoBehaviour
     private readonly List<RectTransform> safeAreaTargets = new List<RectTransform>();
     private readonly List<RectTransform> fullWidthOverrides = new List<RectTransform>();
     private readonly HashSet<int> boostedIds = new HashSet<int>();
+    private GameObject graceIndicatorRoot;
+    private RectTransform graceFillRect;
+    private TextMeshProUGUI graceLabel;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Bootstrap()
@@ -83,6 +88,9 @@ internal sealed class IOSUiReadability : MonoBehaviour
         safeAreaTargets.Clear();
         fullWidthOverrides.Clear();
         boostedIds.Clear();
+        graceIndicatorRoot = null;
+        graceFillRect = null;
+        graceLabel = null;
         lastSafeArea = Rect.zero;
         ApplyDynamic3DScale(true);
         ApplyToActiveScene(false);
@@ -94,6 +102,84 @@ internal sealed class IOSUiReadability : MonoBehaviour
         {
             ApplySafeArea();
         }
+        UpdateGraceIndicator();
+    }
+
+    private void UpdateGraceIndicator()
+    {
+        var ph = MyPlayer.Instance?.inventory?.playerHealth;
+        bool active = ph != null && !ph.IsDead() && ph.GraceTimeRemaining > 0.02f &&
+                      GameManager.Instance != null && GameManager.Instance.IsPlaying() && !GameManager.Instance.isGameOver;
+        if (!active)
+        {
+            if (graceIndicatorRoot != null && graceIndicatorRoot.activeSelf)
+                graceIndicatorRoot.SetActive(false);
+            return;
+        }
+        if (graceIndicatorRoot == null) CreateGraceIndicator();
+        if (graceIndicatorRoot == null) return;
+        if (!graceIndicatorRoot.activeSelf) graceIndicatorRoot.SetActive(true);
+        if (graceFillRect != null)
+            graceFillRect.anchorMax = new Vector2(ph.GraceFraction, 1f);
+        if (graceLabel != null)
+            graceLabel.text = IOSRunSaveManager.IsSpanishLocale()
+                ? $"ESCUDO {ph.GraceTimeRemaining:0.0}s"
+                : $"SHIELD {ph.GraceTimeRemaining:0.0}s";
+    }
+
+    private void CreateGraceIndicator()
+    {
+        Scene scene = SceneManager.GetActiveScene();
+        if (!scene.IsValid()) return;
+        Transform hudParent = null;
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            if (root.name == "GameUI")
+            {
+                Transform inner = root.transform.Find("GameUI") ?? root.transform;
+                hudParent = inner.Find("HUD") ?? inner;
+                break;
+            }
+        }
+        if (hudParent == null) return;
+
+        graceIndicatorRoot = new GameObject("IOSGraceShieldIndicator", typeof(RectTransform), typeof(Image));
+        graceIndicatorRoot.transform.SetParent(hudParent, false);
+        var rt = (RectTransform)graceIndicatorRoot.transform;
+        rt.anchorMin = new Vector2(0.5f, 1f);
+        rt.anchorMax = new Vector2(0.5f, 1f);
+        rt.pivot = new Vector2(0.5f, 1f);
+        rt.anchoredPosition = new Vector2(0f, -92f);
+        rt.sizeDelta = new Vector2(210f, 26f);
+        var bg = graceIndicatorRoot.GetComponent<Image>();
+        bg.color = new Color(0.05f, 0.10f, 0.16f, 0.78f);
+        bg.raycastTarget = false;
+
+        var fillGo = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+        fillGo.transform.SetParent(graceIndicatorRoot.transform, false);
+        graceFillRect = (RectTransform)fillGo.transform;
+        graceFillRect.anchorMin = Vector2.zero;
+        graceFillRect.anchorMax = Vector2.one;
+        graceFillRect.offsetMin = new Vector2(3f, 3f);
+        graceFillRect.offsetMax = new Vector2(-3f, -3f);
+        var fillImg = fillGo.GetComponent<Image>();
+        fillImg.color = new Color(0.24f, 0.84f, 1f, 0.88f);
+        fillImg.raycastTarget = false;
+
+        var textGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+        textGo.transform.SetParent(graceIndicatorRoot.transform, false);
+        var textRt = (RectTransform)textGo.transform;
+        textRt.anchorMin = Vector2.zero;
+        textRt.anchorMax = Vector2.one;
+        textRt.offsetMin = Vector2.zero;
+        textRt.offsetMax = Vector2.zero;
+        graceLabel = textGo.GetComponent<TextMeshProUGUI>();
+        graceLabel.font = TMP_Settings.defaultFontAsset;
+        graceLabel.fontSize = 18f;
+        graceLabel.fontStyle = FontStyles.Bold;
+        graceLabel.alignment = TextAlignmentOptions.Center;
+        graceLabel.color = Color.white;
+        graceLabel.raycastTarget = false;
     }
 
     private void ApplyToActiveScene(bool reapplying)

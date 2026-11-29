@@ -16,6 +16,7 @@ public class ChallengeModifierSpeedrun : ChallengeModifier
 	{
 		GameManager.A_StageStarted += OnStageStarted;
 		InteractableBossSpawner.A_BossDefeated += OnStageBossDied;
+		InteractableBossSpawner.A_BossStateRestored += OnStageBossDied;
 		FinalFightController.A_BossDefeated += OnFinalBossDefeated;
 	}
 
@@ -23,6 +24,7 @@ public class ChallengeModifierSpeedrun : ChallengeModifier
 	{
 		GameManager.A_StageStarted -= OnStageStarted;
 		InteractableBossSpawner.A_BossDefeated -= OnStageBossDied;
+		InteractableBossSpawner.A_BossStateRestored -= OnStageBossDied;
 		FinalFightController.A_BossDefeated -= OnFinalBossDefeated;
 	}
 

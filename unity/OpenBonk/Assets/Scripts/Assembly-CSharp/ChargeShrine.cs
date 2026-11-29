@@ -184,7 +184,21 @@ public class ChargeShrine : BaseInteractable
 		if (rewardGiven) return;
 		lastRewardShrine = this;
 		rewardGiven = true;
+		IOSRunSaveManager.RecordConsumedInteractable(this);
 		UiManager.Instance.encounterWindows.AddEncounter(EEncounter.RandomStats);
+	}
+
+	public override void RestoreConsumed()
+	{
+		completed = true;
+		rewardGiven = true;
+		charging = false;
+		chargeProgress = 1f;
+		if (zoneRenderer != null) zoneRenderer.enabled = false;
+		if (circleParent != null) circleParent.alpha = 0f;
+		if (minimapIcon != null) minimapIcon.SetActive(false);
+		if (altarIcon != null) altarIcon.SetActive(false);
+		if (runeStone != null) runeStone.gameObject.SetActive(false);
 	}
 
 	private void OnTriggerEnter()

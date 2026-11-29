@@ -105,11 +105,13 @@ public class DeathScreen : MonoBehaviour
 	{
 		newRecordRank = int.MaxValue;
 		InteractableBossSpawner.A_BossDefeated += OnBossDefeated;
+		InteractableBossSpawner.A_BossStateRestored += OnBossDefeated;
 	}
 
 	private void OnDestroy()
 	{
 		InteractableBossSpawner.A_BossDefeated -= OnBossDefeated;
+		InteractableBossSpawner.A_BossStateRestored -= OnBossDefeated;
 	}
 
 	private void OnLeaderboardScoreUploaded(string lbName, int rank)

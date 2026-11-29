@@ -53,13 +53,21 @@ public class EnemyRenderer : MonoBehaviour
 	{
 	}
 
+	private bool isInvulnerable;
+
 	public void Set(EnemyData enemyData)
 	{
 		if (propertyBlock == null) propertyBlock = new MaterialPropertyBlock();
+		isInvulnerable = false;
+		lastSetSpecularColor = new Color(0f, 0f, 0f, 1f);
+#if UNITY_IOS && !UNITY_EDITOR
+		if (enemyData.material != null && !enemyData.material.enableInstancing)
+			enemyData.material.enableInstancing = true;
+#endif
 		enemyRenderer.sharedMaterial = enemyData.material;
-		enemyRenderer.GetPropertyBlock(propertyBlock);
 		propertyBlock.Clear();
-		enemyRenderer.SetPropertyBlock(propertyBlock);
+		// Passing null keeps the renderer on the fast GPU-instanced path when no debuff overrides are active.
+		enemyRenderer.SetPropertyBlock(null);
 	}
 
 	private void OnDebuffAdded(EDebuff debuff)
@@ -91,6 +99,8 @@ public class EnemyRenderer : MonoBehaviour
 
 	public void SetInvulnerable(bool invulnerable)
 	{
+		isInvulnerable = invulnerable;
+		if (propertyBlock == null) propertyBlock = new MaterialPropertyBlock();
 		enemyRenderer.GetPropertyBlock(propertyBlock);
 		propertyBlock.SetColor(rimColorKey, new Color(0f, 1f, 1f, invulnerable ? 1f : 0f));
 		enemyRenderer.SetPropertyBlock(propertyBlock);
@@ -101,6 +111,13 @@ public class EnemyRenderer : MonoBehaviour
 		GetDebuffColor(out Color specular, out Color albedo);
 		if (lastSetSpecularColor == specular) return;
 		lastSetSpecularColor = specular;
+		if (!isInvulnerable && albedo == Color.white && specular.r == 0f && specular.g == 0f && specular.b == 0f)
+		{
+			propertyBlock?.Clear();
+			enemyRenderer.SetPropertyBlock(null);
+			return;
+		}
+		if (propertyBlock == null) propertyBlock = new MaterialPropertyBlock();
 		enemyRenderer.GetPropertyBlock(propertyBlock);
 		propertyBlock.SetColor(specularColorKey, specular);
 		propertyBlock.SetColor(albedoColorKey, albedo);

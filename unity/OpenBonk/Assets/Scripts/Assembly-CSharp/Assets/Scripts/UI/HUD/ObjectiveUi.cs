@@ -102,6 +102,7 @@ namespace Assets.Scripts.UI.HUD
 		{
 			InteractableBossSpawner.A_BossSpawned += OnBossSpawned;
 			InteractableBossSpawner.A_BossDefeated += OnBossDefeated;
+			InteractableBossSpawner.A_BossStateRestored += OnBossDefeated;
 			EnemyManager.A_StageBossDied += OnStageBossDied;
 			ItemInventory.A_ItemAdded += OnItemAdded;
 		}
@@ -110,6 +111,7 @@ namespace Assets.Scripts.UI.HUD
 		{
 			InteractableBossSpawner.A_BossSpawned -= OnBossSpawned;
 			InteractableBossSpawner.A_BossDefeated -= OnBossDefeated;
+			InteractableBossSpawner.A_BossStateRestored -= OnBossDefeated;
 			EnemyManager.A_StageBossDied -= OnStageBossDied;
 			ItemInventory.A_ItemAdded -= OnItemAdded;
 		}

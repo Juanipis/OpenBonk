@@ -42,6 +42,14 @@ public class InteractableShrineBalance : BaseInteractable
 		return true;
 	}
 
+	public override void RestoreConsumed()
+	{
+		done = true;
+		if (minimapIcon != null) Destroy(minimapIcon);
+		if (alertIcon != null) Destroy(alertIcon);
+		Destroy(this);
+	}
+
 	public override string GetInteractString()
 	{
 		return LocalizationUtility.GetLocalizedString("Game_Interactables", "SHRINE_BALANCE");

@@ -25,6 +25,14 @@ public class InteractableShrineMagnet : BaseInteractable
 		return true;
 	}
 
+	public override void RestoreConsumed()
+	{
+		done = true;
+		if (minimapIcon != null) Destroy(minimapIcon);
+		if (shrineIcon != null) Destroy(shrineIcon);
+		Destroy(this);
+	}
+
 	public override string GetInteractString()
 	{
 		return LocalizationUtility.GetLocalizedString("Game_Interactables", "SHRINE_MAGNET");

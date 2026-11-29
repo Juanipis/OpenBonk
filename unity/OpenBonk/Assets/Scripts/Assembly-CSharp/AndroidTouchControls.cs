@@ -15,6 +15,8 @@ using UnityEngine.UI;
 internal sealed class AndroidTouchControls : MonoBehaviour
 {
     private GameObject overlay;
+    private RectTransform safeAreaRect;
+    private Rect lastTouchSafeArea;
     private Sprite circle;
     private bool visible;
     private bool forceTest;
@@ -42,8 +44,12 @@ internal sealed class AndroidTouchControls : MonoBehaviour
 
     private void Update()
     {
+#if UNITY_IOS && !UNITY_EDITOR
+        bool enabled = forceTest || AndroidTouchLayoutEditor.Editing || IOSControllerBridge.TouchOverlayActive;
+#else
         bool enabled = forceTest || (SaveManager.Instance?.config?.cfControlSettings != null &&
                        SaveManager.Instance.config.cfControlSettings.touch_controls != 0);
+#endif
         bool canPlay = appFocused && !appPaused && GameManager.Instance != null && GameManager.Instance.IsPlaying() &&
                        !GameManager.Instance.cutscene && MyPlayer.Instance != null &&
                        MyPlayer.Instance.hasStarted && !MyPlayer.Instance.IsDead() && (!MyTime.paused || AndroidTouchLayoutEditor.Editing) &&
@@ -60,6 +66,13 @@ internal sealed class AndroidTouchControls : MonoBehaviour
         }
         if (overlay != null)
         {
+            if (safeAreaRect != null && Screen.safeArea != lastTouchSafeArea && Screen.width > 0 && Screen.height > 0)
+            {
+                lastTouchSafeArea = Screen.safeArea;
+                safeAreaRect.anchorMin = new Vector2(lastTouchSafeArea.xMin / Screen.width, lastTouchSafeArea.yMin / Screen.height);
+                safeAreaRect.anchorMax = new Vector2(lastTouchSafeArea.xMax / Screen.width, lastTouchSafeArea.yMax / Screen.height);
+                safeAreaRect.offsetMin = safeAreaRect.offsetMax = Vector2.zero;
+            }
             string currentLocale = LocalizationSettings.SelectedLocale?.Identifier.Code ?? "en";
             if (locale != currentLocale)
             {
@@ -119,8 +132,10 @@ internal sealed class AndroidTouchControls : MonoBehaviour
         scaler.referenceResolution = new Vector2(1920, 1080);
         scaler.matchWidthOrHeight = .5f;
         var safe = new GameObject("Safe area", typeof(RectTransform)).GetComponent<RectTransform>();
+        safeAreaRect = safe;
         safe.SetParent(overlay.transform, false);
         Rect area = Screen.safeArea;
+        lastTouchSafeArea = area;
         safe.anchorMin = new Vector2(area.xMin / Screen.width, area.yMin / Screen.height);
         safe.anchorMax = new Vector2(area.xMax / Screen.width, area.yMax / Screen.height);
         safe.offsetMin = safe.offsetMax = Vector2.zero;

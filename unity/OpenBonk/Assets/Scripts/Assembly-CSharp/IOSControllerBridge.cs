@@ -34,6 +34,9 @@ internal static class IOSControllerBridge
     private static extern void OpenBonkIOSController_Shake(float intensity, float duration);
 
     [DllImport("__Internal")]
+    private static extern void OpenBonkIOSController_PlayHaptic(float intensity, float sharpness, float duration);
+
+    [DllImport("__Internal")]
     private static extern void OpenBonkIOSController_StopShake();
 
     [DllImport("__Internal")]
@@ -46,6 +49,8 @@ internal static class IOSControllerBridge
     private static uint previousButtons;
     private static int lastSampledFrame = -1;
     private static int lastConnectedState = -1;
+    private static float lastConnectedRealtime = -10f;
+    private static int cachedHasHaptics = -1;
     private static int desiredTargetFps = 60;
     private static int lastThermalState = -1;
     private static int appliedThrottleTier = 0; // 0=normal, 1=serious/lowpower, 2=critical
@@ -122,9 +127,11 @@ internal static class IOSControllerBridge
         ApplyThermalAwareFps(false);
         previousButtons = current.buttons;
         OpenBonkIOSController_Poll(out current);
+        if (current.connected != 0) lastConnectedRealtime = Time.realtimeSinceStartup;
         if (current.connected != lastConnectedState)
         {
             lastConnectedState = current.connected;
+            cachedHasHaptics = -1;
             if (current.connected != 0)
             {
                 var buf = new byte[256];
@@ -277,8 +284,25 @@ internal static class IOSControllerBridge
 
     internal static float GetAxis(string axisName) => GetAxisRaw(axisName);
 
-    internal static bool HasHaptics() => OpenBonkIOSController_HasHaptics() != 0;
+    internal static bool TouchOverlayActive
+    {
+        get
+        {
+            Sample();
+            if (current.connected != 0) return false;
+            // 0.75s debounce prevents brief USB-C reconnect glitches from flashing touch buttons on screen.
+            return (Time.realtimeSinceStartup - lastConnectedRealtime) >= 0.75f;
+        }
+    }
+
+    internal static bool HasHaptics()
+    {
+        if (cachedHasHaptics < 0) cachedHasHaptics = OpenBonkIOSController_HasHaptics();
+        return cachedHasHaptics != 0;
+    }
+
     internal static void Shake(float intensity, float duration) => OpenBonkIOSController_Shake(intensity, duration);
+    internal static void PlayHaptic(float intensity, float sharpness, float duration) => OpenBonkIOSController_PlayHaptic(intensity, sharpness, duration);
     internal static void StopShake() => OpenBonkIOSController_StopShake();
 #endif
 }

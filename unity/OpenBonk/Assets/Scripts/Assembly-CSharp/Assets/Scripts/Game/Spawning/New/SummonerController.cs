@@ -72,6 +72,7 @@ namespace Assets.Scripts.Game.Spawning.New
 				}
 			}
 			InteractableBossSpawner.A_BossDefeated += OnBossDied;
+			InteractableBossSpawner.A_BossStateRestored += OnBossStateRestored;
 		}
 
 		public void Tick()
@@ -265,9 +266,16 @@ namespace Assets.Scripts.Game.Spawning.New
 			summoners = new List<BaseSummoner>();
 		}
 
+		private void OnBossStateRestored(bool opensPortal)
+		{
+			TryStopSummoners();
+			isFinalBossDead = true;
+		}
+
 		public void Cleanup()
 		{
 			InteractableBossSpawner.A_BossDefeated -= OnBossDied;
+			InteractableBossSpawner.A_BossStateRestored -= OnBossStateRestored;
 			foreach (BaseSummoner summoner in summoners) summoner.Cleanup();
 			summoners.Clear();
 		}

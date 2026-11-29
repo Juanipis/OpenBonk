@@ -44,6 +44,15 @@ public class InteractableShrineGreed : BaseInteractable
 		return true;
 	}
 
+	public override void RestoreConsumed()
+	{
+		done = true;
+		if (fxLoop != null) fxLoop.SetActive(true);
+		if (minimapIcon != null) Destroy(minimapIcon);
+		if (alertIcon != null) Destroy(alertIcon);
+		base.OnDestroy();
+	}
+
 	public override bool CanInteract()
 	{
 		return !done;

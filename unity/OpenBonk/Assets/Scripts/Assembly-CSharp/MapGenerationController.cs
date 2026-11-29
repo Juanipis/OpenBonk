@@ -3626,6 +3626,7 @@ public class MapGenerationController : MonoBehaviour
 		yield return null;
 
 		// The water plane is enabled later, so use its height even when no collider can be hit.
+		UnityEngine.Random.InitState(unchecked(mapSeed + 101));
 		float minimumGroundHeight = water != null && stage.waterMaterial != null
 			? water.transform.position.y + 0.25f : float.NegativeInfinity;
 		Vector3 spawnGround = SpawnPositions.GetProceduralObjectivePosition(display.meshCollider, perimeter,
@@ -3646,10 +3647,13 @@ public class MapGenerationController : MonoBehaviour
 		Vector3 areaCenter = worldCenter + Vector3.up * (worldSize.y * 0.5f + 50f);
 		randomObjectPlacer.size = area;
 		randomObjectPlacer.center = areaCenter;
+		UnityEngine.Random.InitState(unchecked(mapSeed + 202));
 		randomObjectPlacer.Generate(stage.randomMapObjects, 1f);
 		yield return null;
+		UnityEngine.Random.InitState(unchecked(mapSeed + 303));
 		randomObjectPlacer.GenerateInteractables(map);
 		yield return null;
+		UnityEngine.Random.InitState(unchecked(mapSeed + 404));
 		Vector3 bossPosition = SpawnPositions.GetProceduralObjectivePosition(display.meshCollider, perimeter,
 			minimumGroundHeight, gameManager.whatIsGroundAndObjects);
 		// Every run needs an objective. The player entry already has verified ground.
@@ -3657,7 +3661,17 @@ public class MapGenerationController : MonoBehaviour
 		GameObject bossPrefab = MapController.IsLastStage() ? bossPortalFinal : bossPortal;
 		if (bossPrefab != null) Instantiate(bossPrefab, bossPosition, bossPrefab.transform.rotation);
 		interactablesSpawner.SetArea(area, areaCenter, area.x * area.z);
-		interactablesSpawner.SpawnShit();
+		UnityEngine.Random.InitState(unchecked(mapSeed + 505));
+		var prevRandom = Utility.MyRandom.random;
+		Utility.MyRandom.random = new System.Random(unchecked(mapSeed ^ 0x5A3C91E7));
+		try
+		{
+			interactablesSpawner.SpawnShit();
+		}
+		finally
+		{
+			Utility.MyRandom.random = prevRandom;
+		}
 		if (stage.grassMaterial != null && stage.grassPerChunk > 0)
 		{
 			grassRenderer.Set(stage.grassMaterial, stage.grassPerChunk);
@@ -3683,14 +3697,10 @@ public class MapGenerationController : MonoBehaviour
 		A_PreGeneration?.Invoke();
 		isGenerating = true;
 		if (IOSRunSaveManager.TryGetResumedMapSeed(out int resumedMapSeed))
-		{
 			mapSeed = resumedMapSeed;
-			UnityEngine.Random.InitState(mapSeed);
-		}
 		else
-		{
 			mapSeed = UnityEngine.Random.Range(0, int.MaxValue);
-		}
+		UnityEngine.Random.InitState(mapSeed);
 		gameManager.CreateInstances();
 		StageData stage = MapController.currentStage;
 		MapData map = MapController.currentMap;
@@ -3720,12 +3730,24 @@ public class MapGenerationController : MonoBehaviour
 		float worldAreaMagnitude = worldArea.x * worldArea.z;
 		randomObjectPlacer.size = worldArea;
 		randomObjectPlacer.center = worldAreaCenter;
+		UnityEngine.Random.InitState(unchecked(mapSeed + 202));
 		randomObjectPlacer.Generate(stage.randomMapObjects, 1f, requireValidGround: rooftops != null || streetscape != null);
 		yield return null;
+		UnityEngine.Random.InitState(unchecked(mapSeed + 303));
 		randomObjectPlacer.GenerateInteractables(map, requireValidGround: rooftops != null || streetscape != null);
 		yield return null;
 		interactablesSpawner.SetArea(worldArea, worldAreaCenter, worldAreaMagnitude);
-		interactablesSpawner.SpawnShit();
+		UnityEngine.Random.InitState(unchecked(mapSeed + 505));
+		var prevTileRandom = Utility.MyRandom.random;
+		Utility.MyRandom.random = new System.Random(unchecked(mapSeed ^ 0x5A3C91E7));
+		try
+		{
+			interactablesSpawner.SpawnShit();
+		}
+		finally
+		{
+			Utility.MyRandom.random = prevTileRandom;
+		}
 		if (stage.grassMaterial != null && stage.grassPerChunk > 0)
 		{
 			grassRenderer.Set(stage.grassMaterial, stage.grassPerChunk);

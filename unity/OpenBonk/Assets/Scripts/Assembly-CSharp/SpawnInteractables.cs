@@ -52,9 +52,18 @@ public class SpawnInteractables : MonoBehaviour
 	public void SpawnChests()
 	{
 		if (ChallengesTracker.HasChallengeModifier(ChallengesTracker.MODIFIER_NO_ITEMS)) return;
-		float count = Mathf.RoundToInt(numChestsPerStage * PlayerStats.GetStat(EStat.ChestIncreaseMultiplier));
-		if (ChallengesTracker.HasChallengeModifier("turbo")) count = 92f;
-		int total = (int)(count * MapController.currentMap.numChestsMultiplier);
+		int total;
+		if (IOSRunSaveManager.TryGetResumedChestCount(out int savedTotal))
+		{
+			total = savedTotal;
+		}
+		else
+		{
+			float count = Mathf.RoundToInt(numChestsPerStage * PlayerStats.GetStat(EStat.ChestIncreaseMultiplier));
+			if (ChallengesTracker.HasChallengeModifier("turbo")) count = 92f;
+			total = (int)(count * MapController.currentMap.numChestsMultiplier);
+		}
+		IOSRunSaveManager.RecordGenerationChestCount(total);
 		for (int i = 0; i < total; i++)
 		{
 			Vector3 position = SpawnPositions.GetObjectSpawnPosition(worldCenter, worldArea, 0.5f,

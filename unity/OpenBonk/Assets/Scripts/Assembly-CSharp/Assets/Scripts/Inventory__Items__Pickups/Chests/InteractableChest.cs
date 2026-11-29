@@ -98,6 +98,14 @@ namespace Assets.Scripts.Inventory__Items__Pickups.Chests
 			}
 			// The no-animation path can disable the chest before Interact returns.
 			OpenBonkChestTracker.Opened(GetInstanceID());
+			IOSRunSaveManager.RecordConsumedInteractable(this);
+			Destroy(gameObject);
+		}
+
+		public override void RestoreConsumed()
+		{
+			opening = true;
+			OpenBonkChestTracker.Opened(GetInstanceID());
 			Destroy(gameObject);
 		}
 

@@ -60,6 +60,7 @@ internal static class AndroidControllerVibration
 #elif UNITY_IOS && !UNITY_EDITOR
 	internal static bool Available() => IOSControllerBridge.HasHaptics();
 	internal static void Shake(float intensity, float duration) => IOSControllerBridge.Shake(intensity, duration);
+	internal static void Shake(float intensity, float duration, float sharpness) => IOSControllerBridge.PlayHaptic(intensity, sharpness, duration);
 	internal static void Stop() => IOSControllerBridge.StopShake();
 #endif
 }
