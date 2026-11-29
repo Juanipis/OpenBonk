@@ -6,6 +6,7 @@ using Actors.Enemies;
 using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Actors.Player;
 using Assets.Scripts.Game.Other;
+using Assets.Scripts.Game.Spawning;
 using Assets.Scripts.Inventory__Items__Pickups;
 using Assets.Scripts.Inventory__Items__Pickups.Chests;
 using Assets.Scripts.Inventory__Items__Pickups.GoldAndMoney;
@@ -85,6 +86,15 @@ public class IOSRunSaveBoss
 }
 
 [Serializable]
+public class IOSRunSaveCrowdGroup
+{
+	public int eEnemy;
+	public bool isElite;
+	public bool isSwarm;
+	public int count;
+}
+
+[Serializable]
 public class IOSRunSaveData
 {
 	public int version = 4;
@@ -119,6 +129,10 @@ public class IOSRunSaveData
 	public int layoutFingerprint;
 	public List<IOSRunSaveConsumed> layoutAnchors = new List<IOSRunSaveConsumed>();
 	public List<IOSRunSaveBoss> activeBosses = new List<IOSRunSaveBoss>();
+	public List<IOSRunSaveCrowdGroup> crowdGroups = new List<IOSRunSaveCrowdGroup>();
+	public bool hasActiveSwarm;
+	public float swarmRemainingSeconds;
+	public List<int> swarmEnemies = new List<int>();
 	public List<int> stageEnemies = new List<int>();
 	public List<int> minibossPool = new List<int>();
 	public bool hasPlayerTransform;
@@ -175,6 +189,8 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 	// Stage-local deterministic map state (cleared on new stage unless resuming)
 	private static readonly List<IOSRunSaveConsumed> stageConsumed = new List<IOSRunSaveConsumed>();
 	private static readonly List<IOSRunSaveConsumed> currentLayoutAnchors = new List<IOSRunSaveConsumed>();
+	private static readonly List<IOSRunSaveCrowdGroup> pendingCrowdGroups = new List<IOSRunSaveCrowdGroup>();
+	private Coroutine activeCrowdCoroutine;
 	private static int currentGenChestCount = -1;
 	private static int currentGenBeaconExtra;
 	private static int currentGenPumpkinSmall;
@@ -240,6 +256,12 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 
 	private static void ResetResumeState()
 	{
+		if (instance != null && instance.activeCrowdCoroutine != null)
+		{
+			instance.StopCoroutine(instance.activeCrowdCoroutine);
+			instance.activeCrowdCoroutine = null;
+		}
+		pendingCrowdGroups.Clear();
 		activeSceneResumeData = null;
 		pendingPlayerRestore = false;
 		pendingTimersRestore = false;
@@ -256,6 +278,12 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		currentLayoutAnchors.Clear();
 		if (!pendingWorldStateRestore)
 		{
+			if (activeCrowdCoroutine != null)
+			{
+				StopCoroutine(activeCrowdCoroutine);
+				activeCrowdCoroutine = null;
+			}
+			pendingCrowdGroups.Clear();
 			stageConsumed.Clear();
 			currentGenChestCount = -1;
 			currentGenBeaconExtra = 0;
@@ -288,14 +316,130 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 			{
 				yield return null;
 			}
+			var resumeSnapshot = activeSceneResumeData;
 			pendingWorldStateRestore = false;
-			ApplyWorldStateFromResume(activeSceneResumeData);
+			ApplyWorldStateFromResume(resumeSnapshot);
 			if (GameManager.Instance != null && !GameManager.Instance.IsPlaying() && !GameManager.Instance.isGameOver)
 				GameManager.Instance.StartPlaying();
+			if (resumeSnapshot.hasActiveSwarm && resumeSnapshot.swarmRemainingSeconds > 0.5f)
+				EnemyManager.Instance?.summonerController?.RestoreMidStageSwarm(resumeSnapshot.swarmRemainingSeconds, resumeSnapshot.swarmEnemies);
 			TriggerResumeGrace(2.5f);
+			StartCrowdCatchupBurst(resumeSnapshot.crowdGroups);
 			if (!pendingPlayerRestore && !pendingTimersRestore && !pendingMapSeedRestore && !pendingTileSeedRestore && !pendingPlayerTransformRestore)
 				activeSceneResumeData = null;
 		}
+	}
+
+	private void StartCrowdCatchupBurst(List<IOSRunSaveCrowdGroup> savedCrowd)
+	{
+		if (activeCrowdCoroutine != null)
+		{
+			StopCoroutine(activeCrowdCoroutine);
+			activeCrowdCoroutine = null;
+		}
+		pendingCrowdGroups.Clear();
+		if (savedCrowd == null || savedCrowd.Count == 0) return;
+		for (int i = 0; i < savedCrowd.Count; i++)
+		{
+			var g = savedCrowd[i];
+			if (g == null || g.count <= 0) continue;
+			pendingCrowdGroups.Add(new IOSRunSaveCrowdGroup
+			{
+				eEnemy = g.eEnemy,
+				isElite = g.isElite,
+				isSwarm = g.isSwarm,
+				count = g.count
+			});
+		}
+		if (pendingCrowdGroups.Count > 0)
+			activeCrowdCoroutine = StartCoroutine(SpawnSavedCrowdRapidly());
+	}
+
+	private IEnumerator SpawnSavedCrowdRapidly()
+	{
+		string targetScene = SceneManager.GetActiveScene().name;
+		int totalToSpawn = 0;
+		for (int i = 0; i < pendingCrowdGroups.Count; i++)
+			totalToSpawn += pendingCrowdGroups[i].count;
+
+		// Aim to repopulate the entire saved horde within ~1.5s (5–18 enemies/frame, zero frame hitch).
+		int perFrame = Mathf.Clamp(Mathf.CeilToInt(totalToSpawn / 45f), 5, 18);
+		int spawnedTotal = 0;
+		int cursor = 0;
+
+		while (pendingCrowdGroups.Count > 0)
+		{
+			if (SceneManager.GetActiveScene().name != targetScene ||
+				GameManager.Instance == null || GameManager.Instance.isGameOver ||
+				MyPlayer.Instance == null || (MyPlayer.Instance.inventory?.playerHealth?.IsDead() == true) ||
+				EnemyManager.Instance == null || DataManager.Instance == null)
+			{
+				pendingCrowdGroups.Clear();
+				activeCrowdCoroutine = null;
+				yield break;
+			}
+
+			if (MyTime.paused || !GameManager.Instance.IsPlaying())
+			{
+				yield return null;
+				continue;
+			}
+
+			var sc = EnemyManager.Instance.summonerController;
+			int stageWaveId = sc != null ? sc.GetStageSummonerId() : 0;
+			int swarmWaveId = sc != null ? sc.GetActiveSwarmSummonerId() : -1;
+
+			int spawnedThisFrame = 0;
+			int attemptsThisFrame = 0;
+			int maxAttempts = perFrame * 2;
+			while (spawnedThisFrame < perFrame && attemptsThisFrame < maxAttempts && pendingCrowdGroups.Count > 0)
+			{
+				if (!EnemyManager.Instance.CanSpawnEnemy())
+				{
+					// Pool/cap is saturated; drop remaining catch-up queue cleanly.
+					pendingCrowdGroups.Clear();
+					break;
+				}
+				attemptsThisFrame++;
+				if (cursor >= pendingCrowdGroups.Count) cursor = 0;
+				var grp = pendingCrowdGroups[cursor];
+				var eData = DataManager.Instance.GetEnemyData((EEnemy)grp.eEnemy);
+				if (eData == null || grp.count <= 0)
+				{
+					pendingCrowdGroups.RemoveAt(cursor);
+					continue;
+				}
+
+				Vector3 pos = SpawnPositions.GetEnemySpawnPosition(eData, 25, false);
+				if (pos != SpawnPositions.INVALID_POS)
+				{
+					int waveId = grp.isSwarm && swarmWaveId >= 0 ? swarmWaveId : stageWaveId;
+					EEnemyFlag flag = grp.isElite ? EEnemyFlag.Elite : EEnemyFlag.None;
+					Enemy spawned = EnemyManager.Instance.SpawnEnemy(eData, pos, waveId, false, flag, false);
+					if (spawned != null)
+					{
+						if (grp.isSwarm)
+						{
+							spawned.SetSwarmMultiplierHp(1.3f);
+							spawned.SetSpeedMultiplier(1.2f);
+						}
+						grp.count--;
+						spawnedThisFrame++;
+						spawnedTotal++;
+						if (grp.count <= 0)
+						{
+							pendingCrowdGroups.RemoveAt(cursor);
+							continue;
+						}
+					}
+				}
+				cursor++;
+			}
+			yield return null;
+		}
+
+		Debug.Log($"IOSRunSaveManager: rapid crowd catch-up spawned {spawnedTotal}/{totalToSpawn} enemies");
+		activeCrowdCoroutine = null;
 	}
 
 	private static void CaptureCurrentLayoutMetadata()
@@ -883,11 +1027,38 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 					: new List<int>()
 			};
 
+			if (EnemyManager.Instance?.summonerController != null &&
+				EnemyManager.Instance.summonerController.TryExportMidStageSwarm(out float swarmRem, out List<int> swarmEnemyIds))
+			{
+				data.hasActiveSwarm = true;
+				data.swarmRemainingSeconds = swarmRem;
+				data.swarmEnemies = swarmEnemyIds;
+			}
+
 			for (int i = 0; i < currentLayoutAnchors.Count; i++)
 				data.layoutAnchors.Add(currentLayoutAnchors[i]);
 
 			if (!MapController.IsFinalBossStage() && EnemyManager.Instance != null && EnemyManager.Instance.enemies != null)
 			{
+				int activeSwarmWaveId = EnemyManager.Instance.summonerController != null
+					? EnemyManager.Instance.summonerController.GetActiveSwarmSummonerId()
+					: -1;
+				var crowdBuckets = new Dictionary<long, IOSRunSaveCrowdGroup>();
+
+				// Include any unspawned catch-up enemies if the player exits again before the rapid burst finishes.
+				for (int i = 0; i < pendingCrowdGroups.Count; i++)
+				{
+					var pg = pendingCrowdGroups[i];
+					if (pg == null || pg.count <= 0) continue;
+					long key = ((long)pg.eEnemy << 2) | (pg.isElite ? 2L : 0L) | (pg.isSwarm ? 1L : 0L);
+					if (!crowdBuckets.TryGetValue(key, out var bucket))
+					{
+						bucket = new IOSRunSaveCrowdGroup { eEnemy = pg.eEnemy, isElite = pg.isElite, isSwarm = pg.isSwarm, count = 0 };
+						crowdBuckets[key] = bucket;
+					}
+					bucket.count += pg.count;
+				}
+
 				foreach (var kv in EnemyManager.Instance.enemies)
 				{
 					Enemy enemy = kv.Value;
@@ -896,19 +1067,37 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 					EEnemyFlag flag = enemy.GetEnemyFlag();
 					bool isStageBoss = (flag & EEnemyFlag.StageBoss) != 0;
 					bool isMiniBoss = (flag & EEnemyFlag.SummonerMiniboss) != 0;
-					if (!isStageBoss && !isMiniBoss) continue;
-					Vector3 feet = enemy.transform.position - Vector3.up * (enemy.meshHeight * 0.5f);
-					data.activeBosses.Add(new IOSRunSaveBoss
+					if (isStageBoss || isMiniBoss)
 					{
-						eEnemy = (int)enemy.enemyData.enemyName,
-						enemyFlag = (int)(isStageBoss ? EEnemyFlag.StageBoss : EEnemyFlag.SummonerMiniboss),
-						hp = Mathf.Max(1f, enemy.hp),
-						maxHp = Mathf.Max(1f, enemy.maxHp),
-						posX = feet.x,
-						posY = feet.y,
-						posZ = feet.z
-					});
+						Vector3 feet = enemy.transform.position - Vector3.up * (enemy.meshHeight * 0.5f);
+						data.activeBosses.Add(new IOSRunSaveBoss
+						{
+							eEnemy = (int)enemy.enemyData.enemyName,
+							enemyFlag = (int)(isStageBoss ? EEnemyFlag.StageBoss : EEnemyFlag.SummonerMiniboss),
+							hp = Mathf.Max(1f, enemy.hp),
+							maxHp = Mathf.Max(1f, enemy.maxHp),
+							posX = feet.x,
+							posY = feet.y,
+							posZ = feet.z
+						});
+						continue;
+					}
+					if (enemy.IsBoss()) continue;
+
+					bool isElite = enemy.IsElite();
+					bool isSwarm = (activeSwarmWaveId >= 0 && enemy.waveNumber == activeSwarmWaveId) || EnemyManager.Instance.IsFinalSwarm();
+					int eId = (int)enemy.enemyData.enemyName;
+					long key = ((long)eId << 2) | (isElite ? 2L : 0L) | (isSwarm ? 1L : 0L);
+					if (!crowdBuckets.TryGetValue(key, out var bucket))
+					{
+						bucket = new IOSRunSaveCrowdGroup { eEnemy = eId, isElite = isElite, isSwarm = isSwarm, count = 0 };
+						crowdBuckets[key] = bucket;
+					}
+					bucket.count++;
 				}
+
+				foreach (var kv in crowdBuckets)
+					data.crowdGroups.Add(kv.Value);
 			}
 
 			for (int i = 0; i < stageConsumed.Count; i++)

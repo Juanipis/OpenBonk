@@ -92,5 +92,16 @@ namespace Assets.Scripts.Game.Spawning.New.Summoners
 			: base(id, defaultEnemies)
 		{
 		}
+
+		public List<int> ExportEnemies()
+		{
+			var list = new List<int>(currentEnemies != null ? currentEnemies.Count : 0);
+			if (currentEnemies != null)
+			{
+				for (int i = 0; i < currentEnemies.Count; i++)
+					list.Add((int)currentEnemies[i]);
+			}
+			return list;
+		}
 	}
 }

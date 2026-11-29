@@ -32,6 +32,8 @@ namespace Assets.Scripts.Game.Spawning.New
 
 		protected int id;
 
+		public int SummonerId => id;
+
 		public bool slowmode;
 
 		private float slowmodeMultiplier = 0.5f;

@@ -17,7 +17,7 @@ Unofficial native iOS port built on top of [martin2844/OpenBonk](https://github.
 - **Complete world & combat persistence (`v4` schema)**:
   - **Consumed interactables**: Chests, `ChargeShrine` (restored visibly lit with raised rune stone and `Beacon` healing zone, recorded only after reward triggers), Greed, Cursed, Magnet, Moai, Balance, completed Challenge shrines, Shady Guy, and broken pots (`InteractablePot`: normal, big, silver, pumpkins).
   - **Active bosses**: Saves every live Timeline Mini-Boss (`SummonerMiniboss`) and Stage Boss (`StageBoss`, including multiple cursed bosses) with exact `hp`, `maxHp`, `controlHp`, boss health bar (`TargetOfInterestUi`), and safe ground position; defeated stage bosses and opened portals restore cleanly without re-firing achievements or speedrun modifiers.
-  - **Enemy progression**: Saves the unlocked `StageSummoner` enemy roster and remaining `minibossPool` alongside run/difficulty/stage/Final Swarm timers.
+  - **Enemy & Swarm progression**: Saves the unlocked `StageSummoner` enemy roster, remaining `minibossPool`, active mid-stage `SwarmSummoner` duration/types, and a compact histogram of all live non-boss enemies (regular, elite, and `1.3x HP / 1.2x speed` swarm mobs), rapidly repopulating the horde in a smooth ~1.5 s 360° burst on resume so quitting never wipes a swarm.
   - **Player build**: Exact transform, weapons + upgrade offers, tomes, items, level-derived passives, `DemonicSoul`/`DemonicBlood` stacks, permanent stats, gold, chest price counter, banish/refresh/skip counters, and `RunUnlockables`.
 - **2.5 s Resume Grace Shield**: Clean invulnerability window with a top-center HUD bar (`SHIELD` / `ESCUDO`) refreshed right as gameplay starts — no stuck slow-motion filters.
 

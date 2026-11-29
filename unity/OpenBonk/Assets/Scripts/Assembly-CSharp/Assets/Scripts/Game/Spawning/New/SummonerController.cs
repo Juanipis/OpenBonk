@@ -173,6 +173,56 @@ namespace Assets.Scripts.Game.Spawning.New
 			return isFinalSwarmStarted;
 		}
 
+		public int GetStageSummonerId()
+		{
+			return stageSummoner != null ? stageSummoner.SummonerId : 0;
+		}
+
+		public int GetActiveSwarmSummonerId()
+		{
+			if (isFinalSwarmStarted && finalSwarmSummoner != null) return finalSwarmSummoner.SummonerId;
+			if (swarmSummoner != null) return swarmSummoner.SummonerId;
+			return -1;
+		}
+
+		public bool TryExportMidStageSwarm(out float remainingSeconds, out List<int> swarmEnemyIds)
+		{
+			remainingSeconds = 0f;
+			swarmEnemyIds = null;
+			if (isFinalSwarmStarted || isFinalBossDead || !(swarmSummoner is SwarmSummoner ss)) return false;
+			float rem = swarmOverAtTime - MyTime.stageTimer;
+			if (rem <= 0.5f) return false;
+			var exported = ss.ExportEnemies();
+			if (exported == null || exported.Count == 0) return false;
+			remainingSeconds = rem;
+			swarmEnemyIds = exported;
+			return true;
+		}
+
+		public void RestoreMidStageSwarm(float remainingSeconds, List<int> savedSwarmEnemies)
+		{
+			if (isFinalSwarmStarted || isFinalBossDead || remainingSeconds <= 0.5f || savedSwarmEnemies == null || savedSwarmEnemies.Count == 0)
+				return;
+			if (swarmSummoner != null)
+			{
+				DestroySummoner(swarmSummoner);
+				swarmSummoner = null;
+			}
+			var enemies = new List<EEnemy>(savedSwarmEnemies.Count);
+			for (int i = 0; i < savedSwarmEnemies.Count; i++)
+			{
+				EEnemy e = (EEnemy)savedSwarmEnemies[i];
+				if (DataManager.Instance != null && DataManager.Instance.GetEnemyData(e) != null)
+					enemies.Add(e);
+			}
+			if (enemies.Count == 0) return;
+			swarmSummoner = new SwarmSummoner(id++, enemies);
+			AddSummoner(swarmSummoner);
+			stageSummoner?.SetSlowmode(0f, remainingSeconds);
+			swarmOverAtTime = MyTime.stageTimer + remainingSeconds;
+			A_SwarmStarted?.Invoke();
+		}
+
 		public List<int> ExportStageEnemies()
 		{
 			return stageSummoner != null ? stageSummoner.ExportCurrentEnemies() : new List<int>();

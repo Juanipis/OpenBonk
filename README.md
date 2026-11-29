@@ -24,7 +24,7 @@
 - **Persistent world state**:
   - Consumed chests, `ChargeShrine` (restored visually lit with raised rune stone and `Beacon` healing zone), Greed, Cursed, Magnet, Moai, Balance, Challenge shrines, Shady Guy, and broken pots (normal, big, silver, pumpkins) stay consumed across repeated exit/resume cycles.
   - **Active Mini-Bosses and Stage Bosses** (including multiple cursed bosses) respawn with their **exact saved HP, max HP, boss health bar, and position**; defeated bosses and opened stage portals stay open without re-triggering achievements.
-  - **Unlocked enemy roster & miniboss pool** are preserved so regular waves keep mid/late-stage enemy variety and difficulty after resuming.
+  - **Unlocked enemy roster, active Swarms & live horde count** are preserved: active mid-stage Swarms resume with their remaining duration, and all live regular/elite/swarm enemies rapidly surge back in around you (~1.5 s catch-up burst) so exiting can never be used to wipe a swarm.
   - Exact player position, look direction, weapons/upgrades, tomes, items, passives, `DemonicSoul`/`DemonicBlood` stacks, gold, chest prices, banish/refresh/skip counts, and stage/run/swarm timers.
 - **Clean 2.5 s Grace Shield HUD**: Resuming grants a 2.5-second invulnerability window with a compact top-center `SHIELD` / `ESCUDO` bar so you can orient yourself without sticky slow-motion filters.
 
