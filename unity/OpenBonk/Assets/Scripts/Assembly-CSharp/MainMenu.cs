@@ -148,7 +148,7 @@ public class MainMenu : MonoBehaviour
 #endif
 		if (SaveManager.Instance != null) SaveManager.Instance.SaveProfile();
 		RefreshButtons();
-		IOSRunSaveManager.TryOfferResumeInMainMenu(this);
+		IOSRunSaveManager.RefreshContinueButton(this);
 		if (mapSelectionUi != null)
 		{
 			mapSelectionUi.Init();
@@ -431,6 +431,7 @@ public class MainMenu : MonoBehaviour
 		SetWindow(tabMenu);
 		if (menuCamera != null) menuCamera.GoToMain();
 		RefreshButtons();
+		IOSRunSaveManager.RefreshContinueButton(this);
 	}
 
 	public void GoToCharacterSelection()

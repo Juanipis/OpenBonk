@@ -13,14 +13,18 @@ using Assets.Scripts.Inventory__Items__Pickups.Weapons;
 using Assets.Scripts.Managers;
 using Assets.Scripts.Menu.Shop;
 using Assets.Scripts.Saves___Serialization.Progression.Stats;
+using Assets.Scripts.UI;
 using Assets.Scripts.UI.DynamicWindows;
 using Assets.Scripts.Utility;
 using Assets.Scripts._Data.MapsAndStages;
 using Assets.Scripts._Data.Tomes;
 using Newtonsoft.Json;
+using TMPro;
 using UnityEngine;
+using UnityEngine.Localization.Components;
 using UnityEngine.Localization.Settings;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 [Serializable]
 public class IOSRunSaveStatMod
@@ -124,7 +128,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 	private static bool pendingMapSeedRestore;
 	private static bool pendingTileSeedRestore;
 	private static bool pendingPlayerTransformRestore;
-	private static bool offeredPromptThisMenuVisit;
+	private static GameObject continueButtonObj;
 	private static float lastSaveRealtime = -999f;
 	private float nextAutoSaveTime;
 
@@ -167,7 +171,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		if (scene.name == "MainMenu")
 		{
 			ResetResumeState();
-			offeredPromptThisMenuVisit = false;
+			continueButtonObj = null;
 		}
 		else if (scene.name == "GeneratedMap" || scene.name == "FinalBossMap")
 		{
@@ -289,7 +293,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		return false;
 	}
 
-	public static void TriggerResumeGrace(float slowMoScale = 0.35f, float slowMoDuration = 2.5f, float graceSeconds = 2.5f)
+	public static void TriggerResumeGrace(float graceSeconds = 2.5f)
 	{
 #if UNITY_IOS && !UNITY_EDITOR
 		var gm = GameManager.Instance;
@@ -297,25 +301,15 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		if (gm == null || gm.isGameOver || player == null || player.inventory == null || player.inventory.playerHealth == null) return;
 		if (player.inventory.playerHealth.IsDead()) return;
 
-		// Never clobber an active SpeedBoi slow-motion duration or its damage multiplier reset.
-		if (!MyTime.IsSlowMotionActive())
-		{
-			MyTime.SetTimeScale(slowMoScale, slowMoDuration);
-		}
+		// Grant clean invulnerability grace without activating slow-motion visual/audio filters.
 		player.inventory.playerHealth.GrantGraceCooldown(graceSeconds);
-
-		if (EffectManager.Instance != null)
-		{
-			string label = IsSpanishLocale() ? "CÁMARA LENTA" : "SLOW-MO";
-			EffectManager.Instance.PopupText(label, new Color(0.45f, 0.92f, 1f, 1f), player.transform.position + Vector3.up * 2f, 22);
-		}
 #endif
 	}
 
 	public static void OnResumedPlayerSpawned()
 	{
 #if UNITY_IOS && !UNITY_EDITOR
-		TriggerResumeGrace(0.35f, 2.5f, 2.5f);
+		TriggerResumeGrace(2.5f);
 #endif
 	}
 
@@ -560,61 +554,87 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		}
 	}
 
-	public static void TryOfferResumeInMainMenu(MonoBehaviour host)
+	public static void RefreshContinueButton(MainMenu menu)
 	{
 #if UNITY_IOS && !UNITY_EDITOR
-		if (offeredPromptThisMenuVisit || host == null) return;
-		var data = LoadSavedRun();
-		if (data == null) return;
-		offeredPromptThisMenuVisit = true;
-		host.StartCoroutine(OfferResumeDelayed(data));
+		if (menu == null || menu.btnPlay == null) return;
+		bool hasSave = HasSavedRun();
+		Window menuWindow = menu.tabMenu != null ? menu.tabMenu.GetComponent<Window>() : null;
+
+		if (!hasSave)
+		{
+			if (continueButtonObj != null) continueButtonObj.SetActive(false);
+			if (menuWindow != null)
+			{
+				menuWindow.startBtn = menu.btnPlay;
+				menuWindow.FindAllButtonsInWindow();
+			}
+			return;
+		}
+
+		if (continueButtonObj == null)
+		{
+			Transform parent = menu.btnPlay.transform.parent;
+			continueButtonObj = UnityEngine.Object.Instantiate(menu.btnPlay.gameObject, parent);
+			continueButtonObj.name = "B_Continue";
+			continueButtonObj.transform.SetSiblingIndex(menu.btnPlay.transform.GetSiblingIndex());
+
+			foreach (var loc in continueButtonObj.GetComponentsInChildren<LocalizeStringEvent>(true))
+			{
+				loc.OnUpdateString.RemoveAllListeners();
+				loc.enabled = false;
+				UnityEngine.Object.Destroy(loc);
+			}
+
+			var uiButton = continueButtonObj.GetComponent<Button>();
+			if (uiButton != null)
+			{
+				// Replace ButtonClickedEvent to clear serialized persistent Play listener cleanly.
+				uiButton.onClick = new Button.ButtonClickedEvent();
+				uiButton.onClick.AddListener(() =>
+				{
+					if (AudioManager.Instance != null) AudioManager.Instance.PlayButtonEnter();
+					var saved = LoadSavedRun();
+					if (saved != null) ResumeSavedRun(saved);
+					else RefreshContinueButton(menu);
+				});
+			}
+
+			var normalBtn = continueButtonObj.GetComponent<MyButtonNormal>();
+			if (normalBtn != null && normalBtn.background != null)
+			{
+				normalBtn.background.color = new Color(0.22f, 0.52f, 0.36f, 1f);
+			}
+		}
+
+		continueButtonObj.SetActive(true);
+
+		string label = IsSpanishLocale() ? "Continuar" : "Continue";
+		var tmp = continueButtonObj.GetComponentInChildren<TextMeshProUGUI>(true);
+		if (tmp != null)
+		{
+			tmp.text = label;
+			tmp.ForceMeshUpdate();
+			Vector2 pref = tmp.GetPreferredValues(label);
+			RectTransform tr = tmp.rectTransform;
+			if (pref.x > tr.sizeDelta.x)
+				tr.sizeDelta = new Vector2(Mathf.Ceil(pref.x + 8f), tr.sizeDelta.y);
+		}
+		var wrapper = continueButtonObj.GetComponent<ButtonTextWrapper>();
+		if (wrapper != null) wrapper.Refresh();
+
+		if (menu.btnPlay.transform.parent != null)
+			UiUtility.RebuildUi(menu.btnPlay.transform.parent);
+
+		var continueMyBtn = continueButtonObj.GetComponent<MyButton>();
+		if (menuWindow != null && continueMyBtn != null)
+		{
+			menuWindow.startBtn = continueMyBtn;
+			menuWindow.FindAllButtonsInWindow();
+			if (menu.tabMenu != null && menu.tabMenu.activeInHierarchy)
+				ButtonManager.ForceHoverButton(continueMyBtn);
+		}
 #endif
-	}
-
-	private static IEnumerator OfferResumeDelayed(IOSRunSaveData data)
-	{
-		yield return new WaitForSecondsRealtime(0.45f);
-		if (!MapController.IsMainMenu()) yield break;
-		var dyn = AlwaysUi.Instance != null ? AlwaysUi.Instance.dynamicWindows : null;
-		if (dyn == null || dyn.HasWindows()) yield break;
-
-		string charName = ((ECharacter)data.character).ToString();
-		var charData = DataManager.Instance != null ? DataManager.Instance.GetCharacterData((ECharacter)data.character) : null;
-		if (charData != null) charName = charData.GetName();
-
-		string mapName = ((EMap)data.map).ToString();
-		if (DataManager.Instance != null && DataManager.Instance.maps != null)
-		{
-			var mapData = DataManager.Instance.maps.Find(m => m != null && m.eMap == (EMap)data.map);
-			if (mapData != null)
-			{
-				string localizedMap = mapData.GetName();
-				if (!string.IsNullOrEmpty(localizedMap)) mapName = localizedMap;
-			}
-		}
-
-		bool es = IsSpanishLocale();
-		int mins = Mathf.FloorToInt(data.runTimer / 60f);
-		int secs = Mathf.FloorToInt(data.runTimer % 60f);
-		string stageLabel = data.isFinalBossStage
-			? (es ? "Jefe Final" : "Final Boss")
-			: (es ? $"Etapa {data.stageIndex + 1}" : $"Stage {data.stageIndex + 1}");
-		string header = es ? "Partida guardada" : "Saved Run";
-		string msg = es
-			? $"{charName} · {mapName} · {stageLabel}\nNv. {data.level} · {mins:00}:{secs:00} · {Mathf.FloorToInt(data.gold)} oro\n\n¿Retomar tu partida en curso?"
-			: $"{charName} · {mapName} · {stageLabel}\nLv. {data.level} · {mins:00}:{secs:00} · {Mathf.FloorToInt(data.gold)} gold\n\nResume your run in progress?";
-
-		if (dyn.dynamicWindowPromptPrefab != null && dyn.contentParent != null)
-		{
-			var prompt = UnityEngine.Object.Instantiate(dyn.dynamicWindowPromptPrefab, dyn.contentParent).GetComponent<DWindowPrompt>();
-			if (prompt != null)
-			{
-				prompt.SetChoices(es ? "Retomar" : "Resume", es ? "Descartar" : "Discard", ClearSavedRun);
-				prompt.Set(header, msg, () => ResumeSavedRun(data));
-				yield break;
-			}
-		}
-		dyn.NewWindowPrompt(header, msg, () => ResumeSavedRun(data));
 	}
 
 	private static ChallengeData FindChallengeData(MapData mapData, string challengeName)
@@ -699,10 +719,8 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		RunUnlockables.RestoreRunUnlockables(data.banishedItems, data.pickedUpItems);
 		EnemyManager.Instance?.summonerController?.FastForwardToStageTimer(MyTime.stageTimer);
 
-		// On tiled maps (Forest/Graveyard), MyPlayer.Spawn ran during Awake before MyTime.OnNewStageStarted
-		// reset timeScale back to 1f — re-arm slow-mo + invulnerability grace now that Start() is done.
 		if (WasRestoredThisScene)
-			TriggerResumeGrace(0.35f, 2.5f, 2.5f);
+			TriggerResumeGrace(2.5f);
 
 		Debug.Log($"IOSRunSaveManager: restored scene timers & run stats (runTimer={MyTime.runTimer:F1}s, stageTimer={MyTime.stageTimer:F1}s, chests={data.chestsPurchased}, curses={data.bossCurses})");
 	}

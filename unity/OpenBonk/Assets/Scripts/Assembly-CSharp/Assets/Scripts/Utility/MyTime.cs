@@ -56,7 +56,10 @@ namespace Assets.Scripts.Utility
 			stageTimer = 0f;
 			runTimer = 0f;
 			difficultyTimer = 0f;
+			bool wasScaled = timeScale < 0.999f;
 			timeScale = 1f;
+			timescaleTimeRemaining = 0f;
+			if (wasScaled) A_TimeScaleChange?.Invoke();
 		}
 
 		private static void OnNewStageStarted()
@@ -72,8 +75,10 @@ namespace Assets.Scripts.Utility
 			finalSwarmTimer = 0f;
 			tick = 0;
 			unpauseTick = 0;
+			bool wasScaled = timeScale < 0.999f;
 			timeScale = 1f;
 			timescaleTimeRemaining = 0f;
+			if (wasScaled) A_TimeScaleChange?.Invoke();
 		}
 
 		public static void Update()
