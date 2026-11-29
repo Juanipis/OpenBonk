@@ -90,11 +90,19 @@ public class InteractableShadyGuy : BaseInteractable
 	{
 		if (currentlyInteracting != this) return;
 		done = true;
+		IOSRunSaveManager.RecordConsumedInteractable(this);
 		if (purchaseSfx != null) purchaseSfx.Play();
 		foreach (GameObject obj in hideAfterPurchase) if (obj != null) obj.SetActive(false);
 		currentlyInteracting = null;
 		A_ShadyGuyDone?.Invoke(this);
 		Invoke(nameof(Disappear), 1f);
+	}
+
+	public override void RestoreConsumed()
+	{
+		done = true;
+		if (transform.parent != null) Destroy(transform.parent.gameObject);
+		else Destroy(gameObject);
 	}
 
 	private void Disappear()

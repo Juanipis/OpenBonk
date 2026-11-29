@@ -171,6 +171,7 @@ public class ChargeShrine : BaseInteractable
 			healingZone.transform.SetParent(null);
 			healingZone.SetActive(true);
 		}
+		IOSRunSaveManager.RecordConsumedInteractable(this);
 		A_Charged?.Invoke(notInterrupted);
 	}
 
@@ -198,7 +199,18 @@ public class ChargeShrine : BaseInteractable
 		if (circleParent != null) circleParent.alpha = 0f;
 		if (minimapIcon != null) minimapIcon.SetActive(false);
 		if (altarIcon != null) altarIcon.SetActive(false);
-		if (runeStone != null) runeStone.gameObject.SetActive(false);
+		if (runeStone != null)
+		{
+			runeStone.gameObject.SetActive(true);
+			runeStone.localScale = Vector3.one;
+		}
+		if (meshRenderer != null)
+		{
+			if (rendererPropertyBlock == null) rendererPropertyBlock = new MaterialPropertyBlock();
+			meshRenderer.GetPropertyBlock(rendererPropertyBlock);
+			rendererPropertyBlock.SetColor("_EmissionColor", zoneColor * 3f);
+			meshRenderer.SetPropertyBlock(rendererPropertyBlock);
+		}
 	}
 
 	private void OnTriggerEnter()

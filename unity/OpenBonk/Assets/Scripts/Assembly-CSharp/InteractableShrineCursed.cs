@@ -22,6 +22,7 @@ public class InteractableShrineCursed : BaseInteractable
 		impactFx.SetActive(true);
 		constantFx.SetActive(true);
 		GameManager.Instance.bossCurses++;
+		IOSRunSaveManager.RecordConsumedInteractable(this);
 		Destroy(minimapIcon);
 		Destroy(alertIcon);
 		Destroy(this);

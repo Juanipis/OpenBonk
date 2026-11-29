@@ -287,6 +287,18 @@ namespace Assets.Scripts.Actors.Enemies
 			hp = controlHp = value;
 		}
 
+		public EEnemyFlag GetEnemyFlag()
+		{
+			return enemyFlag;
+		}
+
+		public void RestoreSavedHealth(float savedHp, float savedMaxHp)
+		{
+			if (savedMaxHp > 0f) maxHp = savedMaxHp;
+			hp = controlHp = Mathf.Clamp(savedHp, 1f, Mathf.Max(1f, maxHp));
+			A_HealthChange?.Invoke(this);
+		}
+
 		public uint id { get; private set; }
 
 		public int waveNumber { get; set; }

@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using Actors.Enemies;
+using Assets.Scripts.Actors.Enemies;
 using Assets.Scripts.Actors.Player;
 using Assets.Scripts.Game.Other;
 using Assets.Scripts.Inventory__Items__Pickups;
@@ -71,6 +73,18 @@ public class IOSRunSaveConsumed
 }
 
 [Serializable]
+public class IOSRunSaveBoss
+{
+	public int eEnemy;
+	public int enemyFlag;
+	public float hp;
+	public float maxHp;
+	public float posX;
+	public float posY;
+	public float posZ;
+}
+
+[Serializable]
 public class IOSRunSaveData
 {
 	public int version = 4;
@@ -85,6 +99,7 @@ public class IOSRunSaveData
 	public int bossCurses;
 	public int bossState; // 0=intact, 1=spotted, 2=fighting, 3=defeated
 	public bool bossPortalOpened;
+	public int minibossCount = -1;
 	public float runTimer;
 	public float difficultyTimer;
 	public float stageTimer;
@@ -102,6 +117,8 @@ public class IOSRunSaveData
 	public int genPumpkinSmall;
 	public int genPumpkinBig;
 	public int layoutFingerprint;
+	public List<IOSRunSaveConsumed> layoutAnchors = new List<IOSRunSaveConsumed>();
+	public List<IOSRunSaveBoss> activeBosses = new List<IOSRunSaveBoss>();
 	public bool hasPlayerTransform;
 	public float playerPosX;
 	public float playerPosY;
@@ -155,6 +172,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 
 	// Stage-local deterministic map state (cleared on new stage unless resuming)
 	private static readonly List<IOSRunSaveConsumed> stageConsumed = new List<IOSRunSaveConsumed>();
+	private static readonly List<IOSRunSaveConsumed> currentLayoutAnchors = new List<IOSRunSaveConsumed>();
 	private static int currentGenChestCount = -1;
 	private static int currentGenBeaconExtra;
 	private static int currentGenPumpkinSmall;
@@ -233,6 +251,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 	private void OnPreMapGeneration()
 	{
 		currentLayoutFingerprint = 0;
+		currentLayoutAnchors.Clear();
 		if (!HasActiveSceneResume)
 		{
 			stageConsumed.Clear();
@@ -246,47 +265,160 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 	private void OnMapGenerationComplete()
 	{
 		// Wait 1 frame so all spawned interactables run Start() and register with InteractablesStatus
-		// before computing layout fingerprint or restoring consumed interactables & boss state.
+		// before computing layout fingerprint/anchors or restoring consumed interactables & boss state.
 		StartCoroutine(FinalizeGeneratedMapAfterStart());
 	}
 
 	private IEnumerator FinalizeGeneratedMapAfterStart()
 	{
 		yield return null;
-		currentLayoutFingerprint = ComputeLayoutFingerprint();
+		CaptureCurrentLayoutMetadata();
 		if (pendingWorldStateRestore && activeSceneResumeData != null)
 		{
+			float waitUntil = Time.realtimeSinceStartup + 2f;
+			while ((EnemyManager.Instance == null || EnemyManager.Instance.summonerController == null || MyPlayer.Instance == null) &&
+				Time.realtimeSinceStartup < waitUntil)
+			{
+				yield return null;
+			}
 			pendingWorldStateRestore = false;
 			ApplyWorldStateFromResume(activeSceneResumeData);
 		}
 	}
 
-	private static int ComputeLayoutFingerprint()
+	private static void CaptureCurrentLayoutMetadata()
 	{
+		currentLayoutAnchors.Clear();
 		var chests = FindObjectsByType<InteractableChest>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-		if (chests == null || chests.Length == 0) return 0;
-		var coords = new List<long>(chests.Length);
-		for (int i = 0; i < chests.Length; i++)
+		var chestCoords = new List<long>();
+		if (chests != null)
 		{
-			if (chests[i] == null || chests[i].isInCrypt) continue;
-			Vector3 p = chests[i].transform.position;
-			int qx = Mathf.RoundToInt(p.x * 2f);
-			int qz = Mathf.RoundToInt(p.z * 2f);
-			coords.Add(((long)qx << 32) ^ (uint)qz);
+			for (int i = 0; i < chests.Length; i++)
+			{
+				if (chests[i] == null || chests[i].isInCrypt) continue;
+				Vector3 p = chests[i].transform.position;
+				int qx = Mathf.RoundToInt(p.x * 2f);
+				int qz = Mathf.RoundToInt(p.z * 2f);
+				chestCoords.Add(((long)qx << 32) ^ (uint)qz);
+			}
 		}
-		coords.Sort();
+		chestCoords.Sort();
+		int chestLimit = Mathf.Min(6, chestCoords.Count);
+		for (int i = 0; i < chestLimit; i++)
+		{
+			currentLayoutAnchors.Add(new IOSRunSaveConsumed
+			{
+				type = nameof(InteractableChest),
+				qx = (int)(chestCoords[i] >> 32),
+				qz = (int)chestCoords[i]
+			});
+		}
+
+		var shrines = FindObjectsByType<ChargeShrine>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+		var shrineCoords = new List<long>();
+		if (shrines != null)
+		{
+			for (int i = 0; i < shrines.Length; i++)
+			{
+				if (shrines[i] == null) continue;
+				Vector3 p = shrines[i].transform.position;
+				int qx = Mathf.RoundToInt(p.x * 2f);
+				int qz = Mathf.RoundToInt(p.z * 2f);
+				shrineCoords.Add(((long)qx << 32) ^ (uint)qz);
+			}
+		}
+		shrineCoords.Sort();
+		int shrineLimit = Mathf.Min(6, shrineCoords.Count);
+		for (int i = 0; i < shrineLimit; i++)
+		{
+			currentLayoutAnchors.Add(new IOSRunSaveConsumed
+			{
+				type = nameof(ChargeShrine),
+				qx = (int)(shrineCoords[i] >> 32),
+				qz = (int)shrineCoords[i]
+			});
+		}
+
+		if (chestCoords.Count == 0)
+		{
+			currentLayoutFingerprint = 0;
+			return;
+		}
 		unchecked
 		{
 			int hash = 17;
-			hash = hash * 31 + coords.Count;
-			int limit = Mathf.Min(10, coords.Count);
+			hash = hash * 31 + chestCoords.Count;
+			int limit = Mathf.Min(10, chestCoords.Count);
 			for (int i = 0; i < limit; i++)
 			{
-				hash = hash * 31 + (int)(coords[i] >> 32);
-				hash = hash * 31 + (int)coords[i];
+				hash = hash * 31 + (int)(chestCoords[i] >> 32);
+				hash = hash * 31 + (int)chestCoords[i];
 			}
-			return hash == 0 ? 1 : hash;
+			currentLayoutFingerprint = hash == 0 ? 1 : hash;
 		}
+	}
+
+	private static bool AreLayoutAnchorsValid(IOSRunSaveData data, BaseInteractable[] allInteractables)
+	{
+		if (data.layoutAnchors != null && data.layoutAnchors.Count > 0 && allInteractables != null)
+		{
+			int matched = 0;
+			for (int a = 0; a < data.layoutAnchors.Count; a++)
+			{
+				var anchor = data.layoutAnchors[a];
+				if (anchor == null || string.IsNullOrEmpty(anchor.type)) continue;
+				float ax = anchor.qx * 0.5f;
+				float az = anchor.qz * 0.5f;
+				for (int i = 0; i < allInteractables.Length; i++)
+				{
+					var cand = allInteractables[i];
+					if (cand == null || cand.GetType().Name != anchor.type) continue;
+					Vector3 cp = cand.transform.position;
+					float dx = cp.x - ax;
+					float dz = cp.z - az;
+					if (dx * dx + dz * dz <= 2.25f) // <= 1.5m
+					{
+						matched++;
+						break;
+					}
+				}
+			}
+			int required = Mathf.Max(1, Mathf.CeilToInt(data.layoutAnchors.Count * 0.5f));
+			Debug.Log($"IOSRunSaveManager: layout anchor check matched {matched}/{data.layoutAnchors.Count} (required={required})");
+			return matched >= required;
+		}
+		return data.layoutFingerprint != 0 && currentLayoutFingerprint == data.layoutFingerprint;
+	}
+
+	public static Vector3 ResolveSafeBossRestorePosition(Vector3 savedPos, Vector3 fallbackPos)
+	{
+		Vector3 candidate = savedPos;
+		if (MyPlayer.Instance != null)
+		{
+			Vector3 playerPos = MyPlayer.Instance.GetFeetPosition();
+			Vector3 delta = candidate - playerPos;
+			delta.y = 0f;
+			if (delta.sqrMagnitude < 36f) // < 6m from player
+			{
+				Vector3 dir = delta.sqrMagnitude > 0.01f ? delta.normalized : MyPlayer.Instance.transform.forward;
+				dir.y = 0f;
+				if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
+				candidate = playerPos + dir.normalized * 10f;
+			}
+		}
+		if (GameManager.Instance != null &&
+			Physics.Raycast(candidate + Vector3.up * 8f, Vector3.down, out RaycastHit hit, 32f,
+				GameManager.Instance.whatIsGroundAndObjects, QueryTriggerInteraction.Ignore))
+		{
+			return hit.point;
+		}
+		if (GameManager.Instance != null &&
+			Physics.Raycast(fallbackPos + Vector3.up * 8f, Vector3.down, out RaycastHit fbHit, 32f,
+				GameManager.Instance.whatIsGroundAndObjects, QueryTriggerInteraction.Ignore))
+		{
+			return fbHit.point;
+		}
+		return candidate;
 	}
 
 	private void OnInteractableUsed(BaseInteractable interactable, bool success)
@@ -321,14 +453,14 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 	{
 		try
 		{
-			// 1. Restore consumed interactables only if layout fingerprint matches (safety net).
-			bool fingerprintMatches = data.layoutFingerprint != 0 && currentLayoutFingerprint == data.layoutFingerprint;
+			// 1. Restore consumed interactables after verifying layout anchors match (safety net).
+			var all = FindObjectsByType<BaseInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+			bool layoutValid = AreLayoutAnchorsValid(data, all);
 			stageConsumed.Clear();
 			if (data.consumedInteractables != null && data.consumedInteractables.Count > 0)
 			{
-				if (fingerprintMatches)
+				if (layoutValid)
 				{
-					var all = FindObjectsByType<BaseInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
 					var usedIndices = new HashSet<int>();
 					int restoredCount = 0;
 					foreach (var entry in data.consumedInteractables)
@@ -337,7 +469,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 						float targetX = entry.qx * 0.5f;
 						float targetZ = entry.qz * 0.5f;
 						int bestIdx = -1;
-						float bestSqr = 1.5625f; // <= 1.25m tolerance
+						float bestSqr = 2.25f; // <= 1.5m tolerance
 						for (int i = 0; i < all.Length; i++)
 						{
 							if (usedIndices.Contains(i)) continue;
@@ -364,17 +496,37 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 				}
 				else
 				{
-					Debug.LogWarning($"IOSRunSaveManager: layout fingerprint mismatch (saved={data.layoutFingerprint}, current={currentLayoutFingerprint}); skipping consumed removal safely.");
+					Debug.LogWarning($"IOSRunSaveManager: layout mismatch (savedFp={data.layoutFingerprint}, currentFp={currentLayoutFingerprint}, anchors={data.layoutAnchors?.Count ?? 0}); skipping consumed removal safely.");
 				}
 			}
 
-			// 2. Restore boss spawner & minimap arrow state without triggering global A_BossDefeated.
+			// 2. Partition saved active bosses into Stage Bosses vs Timeline Mini-Bosses.
+			var savedStageBosses = new List<IOSRunSaveBoss>();
+			var savedMiniBosses = new List<IOSRunSaveBoss>();
+			if (data.activeBosses != null)
+			{
+				for (int i = 0; i < data.activeBosses.Count; i++)
+				{
+					var b = data.activeBosses[i];
+					if (b == null || b.hp <= 0f) continue;
+					EEnemyFlag flag = (EEnemyFlag)b.enemyFlag;
+					if ((flag & EEnemyFlag.StageBoss) != 0) savedStageBosses.Add(b);
+					else if ((flag & EEnemyFlag.SummonerMiniboss) != 0) savedMiniBosses.Add(b);
+				}
+			}
+
+			// 3. Restore Stage Boss spawner, active Stage Boss fight, or defeated/portal state.
 			var spawner = FindAnyObjectByType<InteractableBossSpawner>();
 			if (spawner != null)
 			{
 				if (data.bossState >= 3)
 				{
 					spawner.RestoreDefeated(data.bossPortalOpened);
+				}
+				else if (data.bossState == 2 && savedStageBosses.Count > 0)
+				{
+					spawner.RestoreFightingBosses(savedStageBosses);
+					Debug.Log($"IOSRunSaveManager: restored {savedStageBosses.Count} active StageBoss(es)");
 				}
 				else
 				{
@@ -386,6 +538,25 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 			else if (data.bossState == 1 || data.bossState == 2)
 			{
 				MyPlayer.Instance?.minimapCameraScript?.RestoreBossSpotted();
+			}
+
+			// 4. Restore active Timeline Mini-Bosses with their exact saved HP & position.
+			if (savedMiniBosses.Count > 0 && EnemyManager.Instance != null)
+			{
+				Vector3 fallback = MyPlayer.Instance != null ? MyPlayer.Instance.GetFeetPosition() + Vector3.forward * 12f : Vector3.zero;
+				int restoredMini = 0;
+				for (int i = 0; i < savedMiniBosses.Count; i++)
+				{
+					var mb = savedMiniBosses[i];
+					Vector3 pos = ResolveSafeBossRestorePosition(new Vector3(mb.posX, mb.posY, mb.posZ), fallback);
+					Enemy boss = EnemyManager.Instance.SpawnBoss((EEnemy)mb.eEnemy, 0, EEnemyFlag.SummonerMiniboss, pos);
+					if (boss != null)
+					{
+						boss.RestoreSavedHealth(mb.hp, mb.maxHp);
+						restoredMini++;
+					}
+				}
+				Debug.Log($"IOSRunSaveManager: restored {restoredMini}/{savedMiniBosses.Count} active MiniBoss(es)");
 			}
 		}
 		catch (Exception e)
@@ -494,6 +665,11 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 	public static float GetActiveSceneStageTimer()
 	{
 		return activeSceneResumeData != null ? Mathf.Max(0f, activeSceneResumeData.stageTimer) : 0f;
+	}
+
+	public static int GetActiveSceneMinibossCount()
+	{
+		return activeSceneResumeData != null ? activeSceneResumeData.minibossCount : -1;
 	}
 
 	public static bool TryGetResumedMapSeed(out int seed)
@@ -630,6 +806,9 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 				bossCurses = gm.bossCurses,
 				bossState = bossState,
 				bossPortalOpened = bossPortalOpened,
+				minibossCount = EnemyManager.Instance != null && EnemyManager.Instance.summonerController != null
+					? EnemyManager.Instance.summonerController.minibossCount
+					: -1,
 				runTimer = MyTime.runTimer,
 				difficultyTimer = MyTime.difficultyTimer,
 				stageTimer = MyTime.stageTimer,
@@ -670,6 +849,34 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 				pickedUpItems = RunUnlockables.ExportPickedUpCounts(),
 				runStats = RunStats.ExportStats()
 			};
+
+			for (int i = 0; i < currentLayoutAnchors.Count; i++)
+				data.layoutAnchors.Add(currentLayoutAnchors[i]);
+
+			if (!MapController.IsFinalBossStage() && EnemyManager.Instance != null && EnemyManager.Instance.enemies != null)
+			{
+				foreach (var kv in EnemyManager.Instance.enemies)
+				{
+					Enemy enemy = kv.Value;
+					if (enemy == null || enemy.enemyData == null || enemy.IsDead() || enemy.IsDeadOrDyingNextFrame()) continue;
+					if (enemy.enemyData.enemyName == EEnemy.GhostInvincible) continue;
+					EEnemyFlag flag = enemy.GetEnemyFlag();
+					bool isStageBoss = (flag & EEnemyFlag.StageBoss) != 0;
+					bool isMiniBoss = (flag & EEnemyFlag.SummonerMiniboss) != 0;
+					if (!isStageBoss && !isMiniBoss) continue;
+					Vector3 feet = enemy.transform.position - Vector3.up * (enemy.meshHeight * 0.5f);
+					data.activeBosses.Add(new IOSRunSaveBoss
+					{
+						eEnemy = (int)enemy.enemyData.enemyName,
+						enemyFlag = (int)(isStageBoss ? EEnemyFlag.StageBoss : EEnemyFlag.SummonerMiniboss),
+						hp = Mathf.Max(1f, enemy.hp),
+						maxHp = Mathf.Max(1f, enemy.maxHp),
+						posX = feet.x,
+						posY = feet.y,
+						posZ = feet.z
+					});
+				}
+			}
 
 			for (int i = 0; i < stageConsumed.Count; i++)
 				data.consumedInteractables.Add(stageConsumed[i]);
@@ -776,7 +983,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 				if (File.Exists(tmp)) File.Delete(tmp);
 			}
 			lastSaveRealtime = now;
-			Debug.Log($"IOSRunSaveManager: saved run ({reason}) char={(ECharacter)data.character} map={(EMap)data.map} stage={data.stageIndex + 1} stageT={data.stageTimer:F1}s boss={bossState} consumed={data.consumedInteractables.Count} fp={data.layoutFingerprint}");
+			Debug.Log($"IOSRunSaveManager: saved run ({reason}) char={(ECharacter)data.character} map={(EMap)data.map} stage={data.stageIndex + 1} stageT={data.stageTimer:F1}s boss={bossState} activeBosses={data.activeBosses.Count} consumed={data.consumedInteractables.Count} anchors={data.layoutAnchors.Count}");
 			return true;
 		}
 		catch (Exception e)
@@ -1054,7 +1261,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		MoneyUtility.RestoreChestsPurchased(data.chestsPurchased);
 		// Re-apply RunUnlockables AFTER GameManager.Start()'s A_RunStarted has initialized pools.
 		RunUnlockables.RestoreRunUnlockables(data.banishedItems, data.pickedUpItems);
-		EnemyManager.Instance?.summonerController?.FastForwardToStageTimer(MyTime.stageTimer);
+		EnemyManager.Instance?.summonerController?.FastForwardToStageTimer(MyTime.stageTimer, data.minibossCount);
 
 		if (WasRestoredThisScene)
 			TriggerResumeGrace(2.5f);

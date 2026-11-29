@@ -83,7 +83,7 @@ namespace Assets.Scripts.Managers
 			if (IOSRunSaveManager.HasActiveSceneResume || IOSRunSaveManager.WasRestoredThisScene)
 			{
 				float resumedStageTime = IOSRunSaveManager.GetActiveSceneStageTimer();
-				if (resumedStageTime > 0f) summonerController.FastForwardToStageTimer(resumedStageTime);
+				if (resumedStageTime > 0f) summonerController.FastForwardToStageTimer(resumedStageTime, IOSRunSaveManager.GetActiveSceneMinibossCount());
 			}
 		}
 

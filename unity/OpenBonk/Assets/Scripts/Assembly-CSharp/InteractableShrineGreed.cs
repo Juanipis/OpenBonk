@@ -38,6 +38,7 @@ public class InteractableShrineGreed : BaseInteractable
 		}
 		if (PoolManager.Instance != null && PoolManager.Instance.goldPool != null)
 			MoneyUtility.SpawnMoney(Mathf.Max(25, (int)(MoneyUtility.GetChestPrice() * .1f)), transform.position);
+		IOSRunSaveManager.RecordConsumedInteractable(this);
 		Destroy(minimapIcon);
 		Destroy(alertIcon);
 		base.OnDestroy();

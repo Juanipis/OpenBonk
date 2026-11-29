@@ -82,10 +82,22 @@ public class InteractableShrineChallenge : BaseInteractable
 		enemies.Remove(enemy);
 		if (enemies.Count > 0) return;
 		hasGivenReward = true;
+		IOSRunSaveManager.RecordConsumedInteractable(this);
 		if (EffectManager.Instance != null && enemy != null && EffectManager.Instance.openChestNormal != null)
 			EffectManager.Instance.SpawnChest(EffectManager.Instance.openChestNormal, enemy.GetCenterPosition());
 		Destroy(this);
 		A_Completed?.Invoke();
+	}
+
+	public override void RestoreConsumed()
+	{
+		done = true;
+		hasGivenReward = true;
+		if (fx != null) fx.SetActive(true);
+		if (minimapIcon != null) Destroy(minimapIcon);
+		if (alertIcon != null) Destroy(alertIcon);
+		base.OnDestroy();
+		Destroy(this);
 	}
 
 	public override string GetInteractString()

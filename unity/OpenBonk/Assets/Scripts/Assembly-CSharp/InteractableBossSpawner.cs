@@ -96,6 +96,33 @@ public class InteractableBossSpawner : BaseInteractable
 			bossCurseFx.SetActive(true);
 	}
 
+	public void RestoreFightingBosses(List<IOSRunSaveBoss> savedStageBosses)
+	{
+		if (savedStageBosses == null || savedStageBosses.Count == 0 || EnemyManager.Instance == null) return;
+		bossEnemies = new List<Enemy>(savedStageBosses.Count);
+		EnemyManager.Instance.summonerController?.stageSummoner?.SetSlowmode(0.5f, 30f);
+		foreach (var sb in savedStageBosses)
+		{
+			if (sb == null) continue;
+			Vector3 pos = IOSRunSaveManager.ResolveSafeBossRestorePosition(new Vector3(sb.posX, sb.posY, sb.posZ), transform.position);
+			Enemy boss = EnemyManager.Instance.SpawnBoss((Actors.Enemies.EEnemy)sb.eEnemy, -1, EEnemyFlag.StageBoss, pos);
+			if (boss != null)
+			{
+				boss.RestoreSavedHealth(sb.hp, sb.maxHp);
+				bossEnemies.Add(boss);
+			}
+		}
+		if (bossEnemies.Count == 0)
+		{
+			bossEnemies = null;
+			return;
+		}
+		if (minimapIcon != null) minimapIcon.SetActive(false);
+		gameObject.tag = "Untagged";
+		RestoreCurseVisualIfNeeded();
+		A_BossSpawned?.Invoke();
+	}
+
 	private bool CanSpawnPortal()
 	{
 		return !MapController.IsLastStage() && MapController.index < MapController.runConfig.mapTierIndex;

@@ -173,17 +173,23 @@ namespace Assets.Scripts.Game.Spawning.New
 			return isFinalSwarmStarted;
 		}
 
-		public void FastForwardToStageTimer(float stageTimer)
+		public void FastForwardToStageTimer(float stageTimer, int savedMinibossCount = -1)
 		{
 			if (timeline == null || stageTimer <= 0f) return;
+			int pastMinibosses = 0;
 			if (timeline.events != null)
 			{
 				for (int i = 0; i < timeline.events.Count; i++)
 				{
-					if (timeline.events[i] != null && timeline.events[i].GetTimeSeconds() <= stageTimer && i > currentTimelineEvent)
-						currentTimelineEvent = i;
+					if (timeline.events[i] != null && timeline.events[i].GetTimeSeconds() <= stageTimer)
+					{
+						if (i > currentTimelineEvent) currentTimelineEvent = i;
+						if (timeline.events[i].eTimelineEvent == ETimelineEvent.EMiniBoss) pastMinibosses++;
+					}
 				}
 			}
+			if (savedMinibossCount >= 0) minibossCount = Mathf.Max(minibossCount, savedMinibossCount);
+			else if (pastMinibosses > minibossCount) minibossCount = pastMinibosses;
 			int rounded = Mathf.RoundToInt(stageTimer);
 			if (rounded > lastAddedNewEnemyTime) lastAddedNewEnemyTime = rounded;
 			if (stageTimer >= GetStageTimeMax() && !isFinalSwarmStarted)

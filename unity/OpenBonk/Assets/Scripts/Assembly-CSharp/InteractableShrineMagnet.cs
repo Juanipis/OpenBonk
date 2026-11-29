@@ -19,6 +19,7 @@ public class InteractableShrineMagnet : BaseInteractable
 		done = true;
 		interactFx.SetActive(true);
 		PickupManager.Instance.PickupAllXp();
+		IOSRunSaveManager.RecordConsumedInteractable(this);
 		Destroy(minimapIcon);
 		Destroy(shrineIcon);
 		Destroy(this);

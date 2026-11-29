@@ -38,6 +38,7 @@ public class InteractableShrineMoai : BaseInteractable
 		if (done) return false;
 		done = true;
 		UiManager.Instance.encounterWindows.AddEncounter(EEncounter.Moai);
+		IOSRunSaveManager.RecordConsumedInteractable(this);
 		Destroy(minimapIcon);
 		Destroy(alertIcon);
 		Destroy(this);

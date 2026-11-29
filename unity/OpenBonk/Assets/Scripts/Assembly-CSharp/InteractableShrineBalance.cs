@@ -36,6 +36,7 @@ public class InteractableShrineBalance : BaseInteractable
 		if (done) return false;
 		done = true;
 		UiManager.Instance.encounterWindows.AddEncounter(EEncounter.BalanceShrine);
+		IOSRunSaveManager.RecordConsumedInteractable(this);
 		Destroy(minimapIcon);
 		Destroy(alertIcon);
 		Destroy(this);

@@ -3647,12 +3647,33 @@ public class MapGenerationController : MonoBehaviour
 		Vector3 areaCenter = worldCenter + Vector3.up * (worldSize.y * 0.5f + 50f);
 		randomObjectPlacer.size = area;
 		randomObjectPlacer.center = areaCenter;
+		Physics.SyncTransforms();
 		UnityEngine.Random.InitState(unchecked(mapSeed + 202));
-		randomObjectPlacer.Generate(stage.randomMapObjects, 1f);
+		var prevProcRand1 = Utility.MyRandom.random;
+		Utility.MyRandom.random = new System.Random(unchecked(mapSeed ^ 0x2468ACE1));
+		try
+		{
+			randomObjectPlacer.Generate(stage.randomMapObjects, 1f);
+		}
+		finally
+		{
+			Utility.MyRandom.random = prevProcRand1;
+		}
 		yield return null;
+		Physics.SyncTransforms();
 		UnityEngine.Random.InitState(unchecked(mapSeed + 303));
-		randomObjectPlacer.GenerateInteractables(map);
+		var prevProcRand2 = Utility.MyRandom.random;
+		Utility.MyRandom.random = new System.Random(unchecked(mapSeed ^ 0x369CF258));
+		try
+		{
+			randomObjectPlacer.GenerateInteractables(map);
+		}
+		finally
+		{
+			Utility.MyRandom.random = prevProcRand2;
+		}
 		yield return null;
+		Physics.SyncTransforms();
 		UnityEngine.Random.InitState(unchecked(mapSeed + 404));
 		Vector3 bossPosition = SpawnPositions.GetProceduralObjectivePosition(display.meshCollider, perimeter,
 			minimumGroundHeight, gameManager.whatIsGroundAndObjects);
@@ -3660,6 +3681,7 @@ public class MapGenerationController : MonoBehaviour
 		if (bossPosition == SpawnPositions.INVALID_POS) bossPosition = spawnGround;
 		GameObject bossPrefab = MapController.IsLastStage() ? bossPortalFinal : bossPortal;
 		if (bossPrefab != null) Instantiate(bossPrefab, bossPosition, bossPrefab.transform.rotation);
+		Physics.SyncTransforms();
 		interactablesSpawner.SetArea(area, areaCenter, area.x * area.z);
 		UnityEngine.Random.InitState(unchecked(mapSeed + 505));
 		var prevRandom = Utility.MyRandom.random;
@@ -3718,7 +3740,17 @@ public class MapGenerationController : MonoBehaviour
 		tileSpawnDir = spawnDirection;
 		Vector3 worldSize = proceduralTileGeneration.GetWorldSize();
 		Vector3 worldCenter = proceduralTileGeneration.GetWorldCenter();
-		RandomTileObjects.Generate(proceduralTileGeneration.flatTiles, stage);
+		UnityEngine.Random.InitState(unchecked(mapSeed + 151));
+		var prevTileObjRand = Utility.MyRandom.random;
+		Utility.MyRandom.random = new System.Random(unchecked(mapSeed ^ 0x13579BDF));
+		try
+		{
+			RandomTileObjects.Generate(proceduralTileGeneration.flatTiles, stage);
+		}
+		finally
+		{
+			Utility.MyRandom.random = prevTileObjRand;
+		}
 		if (streetscape != null) OpenBonkStreetLayout.Generate(proceduralTileGeneration, streetscape);
 		Mesh worldMesh = proceduralTileGeneration.collider.GetComponent<MeshFilter>().sharedMesh;
 		if (map.eMap == EMap.Graveyard) CryptGeneration(mapSeed, out spawnPosition, out spawnDirection);
@@ -3730,12 +3762,33 @@ public class MapGenerationController : MonoBehaviour
 		float worldAreaMagnitude = worldArea.x * worldArea.z;
 		randomObjectPlacer.size = worldArea;
 		randomObjectPlacer.center = worldAreaCenter;
+		Physics.SyncTransforms();
 		UnityEngine.Random.InitState(unchecked(mapSeed + 202));
-		randomObjectPlacer.Generate(stage.randomMapObjects, 1f, requireValidGround: rooftops != null || streetscape != null);
+		var prevTileRand1 = Utility.MyRandom.random;
+		Utility.MyRandom.random = new System.Random(unchecked(mapSeed ^ 0x2468ACE1));
+		try
+		{
+			randomObjectPlacer.Generate(stage.randomMapObjects, 1f, requireValidGround: rooftops != null || streetscape != null);
+		}
+		finally
+		{
+			Utility.MyRandom.random = prevTileRand1;
+		}
 		yield return null;
+		Physics.SyncTransforms();
 		UnityEngine.Random.InitState(unchecked(mapSeed + 303));
-		randomObjectPlacer.GenerateInteractables(map, requireValidGround: rooftops != null || streetscape != null);
+		var prevTileRand2 = Utility.MyRandom.random;
+		Utility.MyRandom.random = new System.Random(unchecked(mapSeed ^ 0x369CF258));
+		try
+		{
+			randomObjectPlacer.GenerateInteractables(map, requireValidGround: rooftops != null || streetscape != null);
+		}
+		finally
+		{
+			Utility.MyRandom.random = prevTileRand2;
+		}
 		yield return null;
+		Physics.SyncTransforms();
 		interactablesSpawner.SetArea(worldArea, worldAreaCenter, worldAreaMagnitude);
 		UnityEngine.Random.InitState(unchecked(mapSeed + 505));
 		var prevTileRandom = Utility.MyRandom.random;
