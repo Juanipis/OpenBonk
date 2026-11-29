@@ -35,6 +35,34 @@ namespace Assets.Scripts.Game.Spawning.New.Summoners
 			return true;
 		}
 
+		public List<int> ExportCurrentEnemies()
+		{
+			var result = new List<int>(currentEnemies != null ? currentEnemies.Count : 0);
+			if (currentEnemies != null)
+			{
+				for (int i = 0; i < currentEnemies.Count; i++)
+					result.Add((int)currentEnemies[i]);
+			}
+			return result;
+		}
+
+		public void RestoreCurrentEnemies(List<int> savedEnemies)
+		{
+			if (savedEnemies == null || savedEnemies.Count == 0 || DataManager.Instance == null) return;
+			var restored = new List<EEnemy>(savedEnemies.Count);
+			for (int i = 0; i < savedEnemies.Count; i++)
+			{
+				EEnemy e = (EEnemy)savedEnemies[i];
+				if (restored.Contains(e)) continue;
+				if (DataManager.Instance.GetEnemyData(e) == null) continue;
+				restored.Add(e);
+				enemyPool.Remove(e);
+			}
+			if (restored.Count == 0) return;
+			currentEnemies = restored;
+			GenerateCardsForSummoner(currentEnemies);
+		}
+
 		protected override void Init()
 		{
 		}

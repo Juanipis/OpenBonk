@@ -171,7 +171,6 @@ public class ChargeShrine : BaseInteractable
 			healingZone.transform.SetParent(null);
 			healingZone.SetActive(true);
 		}
-		IOSRunSaveManager.RecordConsumedInteractable(this);
 		A_Charged?.Invoke(notInterrupted);
 	}
 

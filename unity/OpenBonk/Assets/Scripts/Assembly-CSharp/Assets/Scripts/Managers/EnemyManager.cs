@@ -86,6 +86,7 @@ namespace Assets.Scripts.Managers
 			{
 				float resumedStageTime = IOSRunSaveManager.GetActiveSceneStageTimer();
 				if (resumedStageTime > 0f) summonerController.FastForwardToStageTimer(resumedStageTime, IOSRunSaveManager.GetActiveSceneMinibossCount());
+				IOSRunSaveManager.ApplyResumedEnemyPoolsTo(summonerController);
 			}
 		}
 

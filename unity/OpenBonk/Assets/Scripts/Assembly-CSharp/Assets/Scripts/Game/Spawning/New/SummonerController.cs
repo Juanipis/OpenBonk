@@ -173,6 +173,33 @@ namespace Assets.Scripts.Game.Spawning.New
 			return isFinalSwarmStarted;
 		}
 
+		public List<int> ExportStageEnemies()
+		{
+			return stageSummoner != null ? stageSummoner.ExportCurrentEnemies() : new List<int>();
+		}
+
+		public List<int> ExportMinibossPool()
+		{
+			var result = new List<int>(minibossPool != null ? minibossPool.Count : 0);
+			if (minibossPool != null)
+			{
+				for (int i = 0; i < minibossPool.Count; i++)
+					result.Add((int)minibossPool[i]);
+			}
+			return result;
+		}
+
+		public void RestoreEnemyPools(List<int> savedStageEnemies, List<int> savedMinibossPool)
+		{
+			stageSummoner?.RestoreCurrentEnemies(savedStageEnemies);
+			if (savedMinibossPool != null && savedMinibossPool.Count > 0)
+			{
+				minibossPool.Clear();
+				for (int i = 0; i < savedMinibossPool.Count; i++)
+					minibossPool.Add((EEnemy)savedMinibossPool[i]);
+			}
+		}
+
 		public void FastForwardToStageTimer(float stageTimer, int savedMinibossCount = -1)
 		{
 			if (timeline == null || stageTimer <= 0f) return;

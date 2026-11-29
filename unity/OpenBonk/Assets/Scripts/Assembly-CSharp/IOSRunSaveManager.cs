@@ -119,6 +119,8 @@ public class IOSRunSaveData
 	public int layoutFingerprint;
 	public List<IOSRunSaveConsumed> layoutAnchors = new List<IOSRunSaveConsumed>();
 	public List<IOSRunSaveBoss> activeBosses = new List<IOSRunSaveBoss>();
+	public List<int> stageEnemies = new List<int>();
+	public List<int> minibossPool = new List<int>();
 	public bool hasPlayerTransform;
 	public float playerPosX;
 	public float playerPosY;
@@ -290,6 +292,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 			ApplyWorldStateFromResume(activeSceneResumeData);
 			if (GameManager.Instance != null && !GameManager.Instance.IsPlaying() && !GameManager.Instance.isGameOver)
 				GameManager.Instance.StartPlaying();
+			TriggerResumeGrace(2.5f);
 			if (!pendingPlayerRestore && !pendingTimersRestore && !pendingMapSeedRestore && !pendingTileSeedRestore && !pendingPlayerTransformRestore)
 				activeSceneResumeData = null;
 		}
@@ -453,7 +456,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		for (int i = 0; i < stageConsumed.Count; i++)
 		{
 			var e = stageConsumed[i];
-			if (e.type == typeKey && Mathf.Abs(e.qx - qx) <= 1 && Mathf.Abs(e.qz - qz) <= 1) return;
+			if (e.type == typeKey && e.qx == qx && e.qz == qz) return;
 		}
 		stageConsumed.Add(new IOSRunSaveConsumed { type = typeKey, qx = qx, qz = qz });
 	}
@@ -494,9 +497,10 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 						{
 							usedIndices.Add(bestIdx);
 							var target = all[bestIdx];
-							string dbgName = target.GetDebugName();
+							bool showInDebug = target.ShowInDebug();
+							string dbgName = showInDebug ? target.GetDebugName() : null;
 							target.RestoreConsumed();
-							if (!string.IsNullOrEmpty(dbgName)) InteractablesStatus.MarkRestoredUsed(dbgName);
+							if (showInDebug && !string.IsNullOrEmpty(dbgName)) InteractablesStatus.MarkRestoredUsed(dbgName);
 							stageConsumed.Add(new IOSRunSaveConsumed { type = entry.type, qx = entry.qx, qz = entry.qz });
 							restoredCount++;
 						}
@@ -679,6 +683,12 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 	public static int GetActiveSceneMinibossCount()
 	{
 		return activeSceneResumeData != null ? activeSceneResumeData.minibossCount : -1;
+	}
+
+	public static void ApplyResumedEnemyPoolsTo(Assets.Scripts.Game.Spawning.New.SummonerController sc)
+	{
+		if (sc == null || activeSceneResumeData == null) return;
+		sc.RestoreEnemyPools(activeSceneResumeData.stageEnemies, activeSceneResumeData.minibossPool);
 	}
 
 	public static bool TryGetResumedMapSeed(out int seed)
@@ -864,7 +874,13 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 				skipsUsed = inv.skipsUsed,
 				banishedItems = RunUnlockables.ExportBanishedItemIds(),
 				pickedUpItems = RunUnlockables.ExportPickedUpCounts(),
-				runStats = RunStats.ExportStats()
+				runStats = RunStats.ExportStats(),
+				stageEnemies = EnemyManager.Instance?.summonerController != null
+					? EnemyManager.Instance.summonerController.ExportStageEnemies()
+					: new List<int>(),
+				minibossPool = EnemyManager.Instance?.summonerController != null
+					? EnemyManager.Instance.summonerController.ExportMinibossPool()
+					: new List<int>()
 			};
 
 			for (int i = 0; i < currentLayoutAnchors.Count; i++)
@@ -1279,6 +1295,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 		// Re-apply RunUnlockables AFTER GameManager.Start()'s A_RunStarted has initialized pools.
 		RunUnlockables.RestoreRunUnlockables(data.banishedItems, data.pickedUpItems);
 		EnemyManager.Instance?.summonerController?.FastForwardToStageTimer(MyTime.stageTimer, data.minibossCount);
+		ApplyResumedEnemyPoolsTo(EnemyManager.Instance?.summonerController);
 
 		if (WasRestoredThisScene)
 			TriggerResumeGrace(2.5f);

@@ -56,6 +56,7 @@ namespace Assets.Scripts.Inventory__Items__Pickups.Interactables
 		{
 			if (broken) return false;
 			broken = true;
+			if (!isInCrypt) IOSRunSaveManager.RecordConsumedInteractable(this);
 			Vector3 position = transform.position;
 			Destroy(gameObject);
 			if (potBreakFx != null) Instantiate(potBreakFx, position + Vector3.up, Quaternion.identity);
@@ -125,6 +126,12 @@ namespace Assets.Scripts.Inventory__Items__Pickups.Interactables
 				Pickup pickup = PickupManager.Instance.SpawnPickup(ePickup, transform.position + Vector3.up, value, true, pickupDelay);
 				if (pickup != null) pickup.StartFollowingPlayer(GameManager.Instance.GetPlayer().transform);
 			}
+		}
+
+		public override void RestoreConsumed()
+		{
+			broken = true;
+			Destroy(gameObject);
 		}
 
 		public override string GetInteractString()
