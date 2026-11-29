@@ -62,7 +62,7 @@ public class ProceduralTileGeneration : MonoBehaviour
 		int seed;
 		if (useDebugSeed) seed = debugSeed;
 		else if (IOSRunSaveManager.TryGetResumedTileSeed(out int resumedTileSeed)) seed = resumedTileSeed;
-		else seed = Random.Range(0, int.MaxValue);
+		else seed = (System.Guid.NewGuid().GetHashCode() ^ Random.Range(0, int.MaxValue)) & 0x7FFFFFFF;
 		LastTileSeed = seed;
 		NodeTree root = Maze.Generate(mapParameters.size, mapParameters.size, seed);
 		debugSeed = seed;

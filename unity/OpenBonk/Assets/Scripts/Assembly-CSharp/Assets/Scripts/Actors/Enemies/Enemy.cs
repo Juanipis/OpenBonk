@@ -351,7 +351,7 @@ namespace Assets.Scripts.Actors.Enemies
 #if UNITY_IOS && !UNITY_EDITOR
 			if (renderer != null)
 			{
-				bool disableShadows = Assets.Scripts.Managers.EnemyManager.Instance != null && Assets.Scripts.Managers.EnemyManager.Instance.numEnemies > 180 && !IsStageBoss() && !IsBoss();
+				bool disableShadows = Assets.Scripts.Managers.EnemyManager.Instance != null && Assets.Scripts.Managers.EnemyManager.Instance.ShouldDisableNonBossShadowsIOS && !IsStageBoss() && !IsBoss();
 				renderer.shadowCastingMode = disableShadows ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
 			}
 #endif

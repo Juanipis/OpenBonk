@@ -54,6 +54,8 @@ namespace Assets.Scripts.Managers
 #if UNITY_IOS && !UNITY_EDITOR
 		private bool swarmShadowsDisabled;
 
+		public bool ShouldDisableNonBossShadowsIOS => swarmShadowsDisabled || numEnemies > 180 || IsFinalSwarm();
+
 		private void DisableAllNonBossShadowsIOS()
 		{
 			if (swarmShadowsDisabled) return;

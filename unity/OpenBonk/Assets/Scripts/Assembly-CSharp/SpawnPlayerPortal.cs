@@ -117,7 +117,10 @@ public class SpawnPlayerPortal : MonoBehaviour
 			MyPlayer.Instance.playerInput.SetSpawnDirection(new Vector3(savedLookDir.x, 0f, savedLookDir.z));
 			PlayerCamera.Instance.transform.position = spawnFeet - savedLookDir * 5f + Vector3.up * 5f;
 			PlayerCamera.Instance.transform.LookAt(spawnFeet + Vector3.up * 1.5f);
-			GameManager.Instance.StartPlaying();
+			if (GameManager.Instance != null && GameManager.Instance.isCrypt)
+				GameManager.Instance.StopDungeon();
+			if (!MapGenerationController.isGenerating)
+				GameManager.Instance.StartPlaying();
 			if (UiManager.Instance != null) UiManager.Instance.mapTile.StartAnimation();
 			PlayerCamera.Instance.StopPortalCamera();
 			if (blockObjectSpawns != null)

@@ -26,6 +26,23 @@ public class InteractableBossSpawner : BaseInteractable
 	public bool IsPortalOpened => portalOpened;
 	public bool IsBossFighting => bossEnemies != null && bossEnemies.Count > 0;
 
+	public bool AreAllFightingBossesDeadOrDying()
+	{
+		if (bossEnemies == null || bossEnemies.Count == 0) return false;
+		for (int i = 0; i < bossEnemies.Count; i++)
+		{
+			var b = bossEnemies[i];
+			if (b != null && !b.IsDead() && !b.IsDeadOrDyingNextFrame()) return false;
+		}
+		return true;
+	}
+
+	public bool WouldOpenPortalOnDefeat()
+	{
+		bool completesRun = MapController.IsTierFinalStage() && MapController.currentStage?.stageTimeline?.boss is OpenBonkMapEnemyData;
+		return CanSpawnPortal() || completesRun;
+	}
+
 	private void Awake()
 	{
 		Enemy.A_EnemyReleasedFromPool += OnEnemyReleasedFromPool;

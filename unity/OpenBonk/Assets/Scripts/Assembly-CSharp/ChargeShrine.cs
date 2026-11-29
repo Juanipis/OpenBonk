@@ -211,6 +211,11 @@ public class ChargeShrine : BaseInteractable
 			rendererPropertyBlock.SetColor("_EmissionColor", zoneColor * 3f);
 			meshRenderer.SetPropertyBlock(rendererPropertyBlock);
 		}
+		if (healingZone != null && MyPlayer.Instance?.inventory?.itemInventory?.GetItem(EItem.Beacon) is ItemBeacon)
+		{
+			healingZone.transform.SetParent(null);
+			healingZone.SetActive(true);
+		}
 	}
 
 	private void OnTriggerEnter()

@@ -179,7 +179,7 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 	private static int currentGenPumpkinBig;
 	private static int currentLayoutFingerprint;
 
-	public static bool HasPendingResume => pendingPlayerRestore || pendingTimersRestore;
+	public static bool HasPendingResume => pendingPlayerRestore || pendingTimersRestore || pendingWorldStateRestore;
 	public static bool HasActiveSceneResume => activeSceneResumeData != null;
 	public static bool IsRestoringRun { get; private set; }
 	public static bool WasRestoredThisScene { get; private set; }
@@ -252,13 +252,18 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 	{
 		currentLayoutFingerprint = 0;
 		currentLayoutAnchors.Clear();
-		if (!HasActiveSceneResume)
+		if (!pendingWorldStateRestore)
 		{
 			stageConsumed.Clear();
 			currentGenChestCount = -1;
 			currentGenBeaconExtra = 0;
 			currentGenPumpkinSmall = 0;
 			currentGenPumpkinBig = 0;
+			if (!pendingPlayerRestore && !pendingTimersRestore)
+			{
+				activeSceneResumeData = null;
+				WasRestoredThisScene = false;
+			}
 		}
 	}
 
@@ -283,6 +288,10 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 			}
 			pendingWorldStateRestore = false;
 			ApplyWorldStateFromResume(activeSceneResumeData);
+			if (GameManager.Instance != null && !GameManager.Instance.IsPlaying() && !GameManager.Instance.isGameOver)
+				GameManager.Instance.StartPlaying();
+			if (!pendingPlayerRestore && !pendingTimersRestore && !pendingMapSeedRestore && !pendingTileSeedRestore && !pendingPlayerTransformRestore)
+				activeSceneResumeData = null;
 		}
 	}
 
@@ -776,7 +785,15 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 			if (spawner != null)
 			{
 				if (spawner.IsBossDefeated) { bossState = 3; bossPortalOpened = spawner.IsPortalOpened; }
-				else if (spawner.IsBossFighting) bossState = 2;
+				else if (spawner.IsBossFighting)
+				{
+					if (spawner.AreAllFightingBossesDeadOrDying())
+					{
+						bossState = 3;
+						bossPortalOpened = spawner.WouldOpenPortalOnDefeat();
+					}
+					else bossState = 2;
+				}
 				else if (player.minimapCameraScript != null && player.minimapCameraScript.IsBossSpotted) bossState = 1;
 			}
 			else if (player.minimapCameraScript != null && player.minimapCameraScript.IsBossSpotted)

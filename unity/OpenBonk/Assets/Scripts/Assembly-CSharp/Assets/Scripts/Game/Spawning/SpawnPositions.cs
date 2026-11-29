@@ -183,14 +183,16 @@ namespace Assets.Scripts.Game.Spawning
 
 		public static Vector3 GetObjectSpawnPosition(Vector3 center, Vector3 size, float checkRadius, int layerMask, out Vector3 normal, int attempts = 50, bool onlyUseGroundLayer = true, bool debug = false, bool canSpawnInWater = false, float maxSlopeAngle = 44f, float extraRayFromHeight = 0f)
 		{
+			int waterLayer = LayerMask.NameToLayer("Water");
+			int waterCheckMask = waterLayer >= 0 ? (layerMask | (1 << waterLayer)) : layerMask;
 			for (int i = 0; i < attempts; i++)
 			{
 				Vector3 origin = new Vector3(center.x + Random.Range(-1f, 1f) * size.x * 0.5f,
 					center.y + size.y + 999f + extraRayFromHeight,
 					center.z + Random.Range(-1f, 1f) * size.z * 0.5f);
 				float distance = 9999f + extraRayFromHeight;
-				if (!canSpawnInWater && Physics.Raycast(origin, Vector3.down, out RaycastHit waterHit, distance) &&
-					waterHit.collider.gameObject.layer == LayerMask.NameToLayer("Water")) continue;
+				if (!canSpawnInWater && waterLayer >= 0 && Physics.Raycast(origin, Vector3.down, out RaycastHit waterHit, distance, waterCheckMask) &&
+					waterHit.collider.gameObject.layer == waterLayer) continue;
 				if (!Physics.SphereCast(new Ray(origin, Vector3.down), checkRadius, out RaycastHit hit, distance, layerMask)) continue;
 				if (hit.collider == null || hit.collider.CompareTag("Ignore") || hit.collider.CompareTag("NoSpawnArea")) continue;
 				if (onlyUseGroundLayer && hit.collider.gameObject.layer != LayerMask.NameToLayer("Ground")) continue;
@@ -237,8 +239,10 @@ namespace Assets.Scripts.Game.Spawning
 		{
 			hitPoint = Vector3.zero;
 			normal = Vector3.zero;
-			if (!canSpawnInWater && Physics.Raycast(pos, Vector3.down, out RaycastHit waterHit, 9999f) &&
-				waterHit.collider.gameObject.layer == LayerMask.NameToLayer("Water")) return false;
+			int waterLayer = LayerMask.NameToLayer("Water");
+			int waterCheckMask = waterLayer >= 0 ? (layerMask | (1 << waterLayer)) : layerMask;
+			if (!canSpawnInWater && waterLayer >= 0 && Physics.Raycast(pos, Vector3.down, out RaycastHit waterHit, 9999f, waterCheckMask) &&
+				waterHit.collider.gameObject.layer == waterLayer) return false;
 			if (!Physics.SphereCast(new Ray(pos, Vector3.down), checkRadius, out RaycastHit hit, 9999f, layerMask)) return false;
 			if (hit.collider == null || hit.collider.CompareTag("Ignore") || hit.collider.CompareTag("NoSpawnArea")) return false;
 			if (onlyUseGroundLayer && hit.collider.gameObject.layer != LayerMask.NameToLayer("Ground")) return false;

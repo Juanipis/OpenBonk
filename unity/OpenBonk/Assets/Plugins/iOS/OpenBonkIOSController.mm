@@ -124,9 +124,13 @@ static void ConfigureHapticHandlers(CHHapticEngine* engine) {
         engine.playsHapticsOnly = YES;
         engine.autoShutdownEnabled = YES;
         engine.resetHandler = ^{
+            gActiveHapticUntil = 0.0;
+            gActiveHapticIntensity = 0.0f;
             atomic_store(&gHapticEngineNeedsRestart, true);
         };
         engine.stoppedHandler = ^(CHHapticEngineStoppedReason reason) {
+            gActiveHapticUntil = 0.0;
+            gActiveHapticIntensity = 0.0f;
             // autoShutdownEnabled restarts automatically on idle timeout; only mark restart on real interruptions.
             if (reason != CHHapticEngineStoppedReasonIdleTimeout) {
                 atomic_store(&gHapticEngineNeedsRestart, true);
@@ -155,6 +159,8 @@ static void EnsureHapticEngine(GCController* controller) {
             [gHapticEngine stopWithCompletionHandler:nil];
             gHapticEngine = nil;
             gActiveHapticPlayer = nil;
+            gActiveHapticUntil = 0.0;
+            gActiveHapticIntensity = 0.0f;
             gHapticController = nil;
             gUsingDeviceHaptics = NO;
             atomic_store(&gHapticEngineNeedsRestart, false);

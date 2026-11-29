@@ -395,8 +395,11 @@ public class GameManager : MonoBehaviour
 	{
 		isCrypt = false;
 		isDungeonOvertime = false;
-		foreach (var entry in EnemyManager.Instance.enemies)
-			if (entry.Value != null && !entry.Value.IsDead()) entry.Value.ReleaseToPoolNextFrame();
+		if (EnemyManager.Instance != null && EnemyManager.Instance.enemies != null)
+		{
+			foreach (var entry in EnemyManager.Instance.enemies)
+				if (entry.Value != null && !entry.Value.IsDead()) entry.Value.ReleaseToPoolNextFrame();
+		}
 		ResumeEnemyGroundCollision();
 		A_DungeonEnded?.Invoke();
 	}

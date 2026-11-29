@@ -3721,7 +3721,7 @@ public class MapGenerationController : MonoBehaviour
 		if (IOSRunSaveManager.TryGetResumedMapSeed(out int resumedMapSeed))
 			mapSeed = resumedMapSeed;
 		else
-			mapSeed = UnityEngine.Random.Range(0, int.MaxValue);
+			mapSeed = (Guid.NewGuid().GetHashCode() ^ UnityEngine.Random.Range(0, int.MaxValue)) & 0x7FFFFFFF;
 		UnityEngine.Random.InitState(mapSeed);
 		gameManager.CreateInstances();
 		StageData stage = MapController.currentStage;
