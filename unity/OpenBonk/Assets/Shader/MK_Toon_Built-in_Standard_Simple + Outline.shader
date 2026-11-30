@@ -262,13 +262,8 @@ Shader "MK/Toon/Built-in/Standard/Simple + Outline" {
 				UNITY_INITIALIZE_OUTPUT(outlineOutput, o);
 				UNITY_TRANSFER_INSTANCE_ID(v, o);
 				v.vertex = MKToonAnimateVertex(v.vertex);
-				o.pos = UnityObjectToClipPos(v.vertex);
 				o.uv = TRANSFORM_TEX(v.uv, _AlbedoMap);
 				o.color = v.color;
-				float3 worldNormal = UnityObjectToWorldNormal(v.normal);
-				float3 projRaw = mul(UNITY_MATRIX_VP, float4(worldNormal, 0)).xyz;
-				float3 projected = projRaw * rsqrt(max(dot(projRaw, projRaw), 1e-8));
-				float aspectCorrection = 1.777778 / (_ScreenParams.x / _ScreenParams.y);
 				float outlineSize = _OutlineSize;
 				#if defined(_MK_OUTLINE_NOISE)
 					precise float3 positionDirection = v.vertex.xyz * rsqrt(max(dot(v.vertex.xyz, v.vertex.xyz), 1e-8));
@@ -278,14 +273,25 @@ Shader "MK/Toon/Built-in/Standard/Simple + Outline" {
 					precise float offset = _OutlineSize * noise - _OutlineSize;
 					outlineSize = _OutlineNoise * offset + _OutlineSize;
 				#endif
-				o.pos.xy += (projected.xy / _ScreenParams.xy) * (2.0 * outlineSize) * aspectCorrection * (_ScreenParams.x / 3840.0);
+				if (_Outline > 2.5) {
+					o.pos = UnityObjectToClipPos(v.vertex);
+					float3 worldNormal = UnityObjectToWorldNormal(v.normal);
+					float3 projRaw = mul(UNITY_MATRIX_VP, float4(worldNormal, 0)).xyz;
+					float3 projected = projRaw * rsqrt(max(dot(projRaw, projRaw), 1e-8));
+					float aspectCorrection = 1.777778 / (_ScreenParams.x / _ScreenParams.y);
+					o.pos.xy += (projected.xy / _ScreenParams.xy) * (2.0 * outlineSize) * aspectCorrection * (_ScreenParams.x / 3840.0);
+				} else {
+					float3 objNormal = v.normal * rsqrt(max(dot(v.normal, v.normal), 1e-8));
+					v.vertex.xyz += objNormal * (outlineSize * 0.0005);
+					o.pos = UnityObjectToClipPos(v.vertex);
+				}
 				UNITY_TRANSFER_FOG(o, o.pos);
 				return o;
 			}
 			float4 fragOutline(outlineOutput i) : SV_Target {
 				UNITY_SETUP_INSTANCE_ID(i);
 				float4 instAlbedoColor = UNITY_ACCESS_INSTANCED_PROP(Props, _AlbedoColor);
-				clip(_Outline - 2.5);
+				clip(_OutlineSize - 0.001);
 				float4 col;
 				#if defined(_MK_ALBEDO_MAP)
 					if (_AlphaClipping > 0.5) clip(tex2D(_AlbedoMap, i.uv).a * instAlbedoColor.a - _AlphaCutoff + 0.000061);

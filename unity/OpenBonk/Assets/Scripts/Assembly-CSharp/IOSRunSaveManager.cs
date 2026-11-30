@@ -203,12 +203,45 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 	public static bool WasRestoredThisScene { get; private set; }
 
 	private static string SaveFilePath => Path.Combine(Application.persistentDataPath, "Saves", "LocalDir", "ios_run_resume.json");
+	private static string RunLogFilePath => Path.Combine(Application.persistentDataPath, "Saves", "LocalDir", "ios_last_run.log");
+	private static readonly Queue<string> recentLogLines = new Queue<string>(160);
+
+	private static void HandleUnityLogMessage(string condition, string stackTrace, LogType type)
+	{
+		if (type == LogType.Log && (condition == null || (!condition.StartsWith("IOSRunSaveManager") && !condition.StartsWith("iOS gameplay route") && !condition.StartsWith("Procedural map generated"))))
+			return;
+		string ts = DateTime.UtcNow.ToString("HH:mm:ss.fff");
+		string line = $"[{ts}][{type}] {condition}";
+		if (type == LogType.Exception && !string.IsNullOrEmpty(stackTrace))
+			line += " | " + stackTrace.Replace('\n', ' ');
+		if (recentLogLines.Count >= 150) recentLogLines.Dequeue();
+		recentLogLines.Enqueue(line);
+	}
+
+	private static void FlushRunLogToDisk()
+	{
+#if UNITY_IOS && !UNITY_EDITOR
+		try
+		{
+			if (recentLogLines.Count == 0) return;
+			string path = RunLogFilePath;
+			string dir = Path.GetDirectoryName(path);
+			if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+			File.WriteAllLines(path, recentLogLines.ToArray());
+		}
+		catch
+		{
+		}
+#endif
+	}
 
 #if UNITY_IOS && !UNITY_EDITOR
 	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
 	private static void Bootstrap()
 	{
 		if (instance != null) return;
+		Application.logMessageReceived -= HandleUnityLogMessage;
+		Application.logMessageReceived += HandleUnityLogMessage;
 		var go = new GameObject("OpenBonkIOSRunSaveManager");
 		DontDestroyOnLoad(go);
 		instance = go.AddComponent<IOSRunSaveManager>();
@@ -765,22 +798,32 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 
 	private void OnPlayerDied()
 	{
+		FlushRunLogToDisk();
 		ClearSavedRun();
 	}
 
 	private void OnGameOver()
 	{
+		FlushRunLogToDisk();
 		ClearSavedRun();
 	}
 
 	private void OnApplicationPause(bool pauseStatus)
 	{
-		if (pauseStatus) TrySaveCurrentRun("OnApplicationPause");
+		if (pauseStatus)
+		{
+			TrySaveCurrentRun("OnApplicationPause");
+			FlushRunLogToDisk();
+		}
 	}
 
 	private void OnApplicationFocus(bool hasFocus)
 	{
-		if (!hasFocus) TrySaveCurrentRun("OnApplicationFocusLost");
+		if (!hasFocus)
+		{
+			TrySaveCurrentRun("OnApplicationFocusLost");
+			FlushRunLogToDisk();
+		}
 	}
 
 	private void Update()
@@ -1205,7 +1248,8 @@ public sealed class IOSRunSaveManager : MonoBehaviour
 				if (File.Exists(tmp)) File.Delete(tmp);
 			}
 			lastSaveRealtime = now;
-			Debug.Log($"IOSRunSaveManager: saved run ({reason}) char={(ECharacter)data.character} map={(EMap)data.map} stage={data.stageIndex + 1} stageT={data.stageTimer:F1}s boss={bossState} activeBosses={data.activeBosses.Count} consumed={data.consumedInteractables.Count} anchors={data.layoutAnchors.Count}");
+			Debug.Log($"IOSRunSaveManager: saved run ({reason}) char={(ECharacter)data.character} map={(EMap)data.map} stage={data.stageIndex + 1} stageT={data.stageTimer:F1}s boss={bossState} activeBosses={data.activeBosses.Count} crowdGroups={data.crowdGroups.Count} consumed={data.consumedInteractables.Count} anchors={data.layoutAnchors.Count}");
+			FlushRunLogToDisk();
 			return true;
 		}
 		catch (Exception e)
